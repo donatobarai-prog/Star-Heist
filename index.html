@@ -1,0 +1,3799 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1020" />
+<title>Star Heist</title>
+<style>
+  :root {
+    --bg0: #070a16;
+    --bg1: #0b1020;
+    --panel: #121a33;
+    --line: rgba(90, 170, 255, .18);
+    --cyan: #23f0ff;
+    --magenta: #ff3fd0;
+    --yellow: #ffd93d;
+    --green: #4be3a1;
+    --red: #ff5a78;
+    --gold: #ffd93d;
+    --txt: #e8f0ff;
+    --dim: #8494bb;
+    --tg-text: #e8f0ff;
+    --tg-hint: #8494bb;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0; padding: 0;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background: var(--bg0);
+    color: var(--tg-text, var(--txt));
+    -webkit-user-select: none; user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #app {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+    overflow: hidden;
+    isolation: isolate;
+    background:
+      radial-gradient(120% 60% at 18% 0%, rgba(35, 240, 255, .10), transparent 60%),
+      radial-gradient(120% 60% at 92% 8%, rgba(255, 63, 208, .10), transparent 60%),
+      radial-gradient(100% 80% at 50% 100%, rgba(80, 40, 180, .22), transparent 70%),
+      linear-gradient(180deg, #070a16, #03040a);
+  }
+
+  /* ---------- STARFIELD ---------- */
+  #starfield {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    display: block;
+  }
+
+  /* ---------- TOP BAR ---------- */
+  #topbar {
+    position: relative;
+    z-index: 3;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: calc(5px + env(safe-area-inset-top, 0px)) 5px 5px;
+    background: rgba(8, 12, 26, .82);
+    border-bottom: 1px solid var(--line);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .stat {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 2px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02));
+    border: 1px solid rgba(90, 170, 255, .14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 -1px 0 rgba(0, 0, 0, .4);
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .stat .ico { font-size: 10px; opacity: .95; }
+  .stat .val { overflow: hidden; text-overflow: ellipsis; }
+  .stat.coins { border-color: rgba(255, 217, 61, .35); background: linear-gradient(180deg, rgba(255, 217, 61, .12), rgba(255, 217, 61, .02)); }
+  .stat.coins .val { color: var(--gold); }
+
+  #btn-friends {
+    flex: 0 0 32px;
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid rgba(35, 240, 255, .55);
+    background: linear-gradient(180deg, rgba(35, 240, 255, .22), rgba(35, 240, 255, .08));
+    color: var(--cyan);
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    box-shadow: 0 0 14px rgba(35, 240, 255, .2), inset 0 1px 0 rgba(255, 255, 255, .15);
+    transition: transform .12s, box-shadow .12s;
+  }
+  #btn-friends:active { transform: scale(.92) translateY(1px); }
+  #btn-friends.ready { animation: pulse 1.7s infinite; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(35, 240, 255, .55), inset 0 1px 0 rgba(255, 255, 255, .15); }
+    50%      { box-shadow: 0 0 0 7px rgba(35, 240, 255, 0), inset 0 1px 0 rgba(255, 255, 255, .15); }
+  }
+
+  /* ---------- SCREENS ---------- */
+  #screens { position: relative; z-index: 2; flex: 1 1 auto; overflow: hidden; }
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 10px 28px;
+    display: none;
+  }
+  .screen.active { display: block; animation: fadeIn .2s ease-out; }
+  @keyframes fadeIn { from { opacity: .3; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ---------- CARDS (3D) ---------- */
+  .card {
+    position: relative;
+    background: linear-gradient(160deg, rgba(30, 44, 86, .78), rgba(12, 18, 38, .94));
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 13px;
+    margin-bottom: 10px;
+    box-shadow:
+      0 0 26px rgba(35, 120, 255, .09),
+      0 8px 24px rgba(0, 0, 0, .35),
+      inset 0 1px 0 rgba(255, 255, 255, .05),
+      inset 0 -1px 0 rgba(0, 0, 0, .5);
+    transform-style: preserve-3d;
+    transition: transform .35s cubic-bezier(.2, .9, .3, 1.15), box-shadow .35s;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, .04), transparent 40%);
+    pointer-events: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .card:hover {
+      transform: perspective(900px) rotateX(2deg) rotateY(-2deg) translateY(-3px);
+      box-shadow: 0 18px 48px rgba(35, 120, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .08);
+    }
+  }
+
+  .card-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    letter-spacing: .2px;
+    margin-bottom: 9px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin: 4px 2px 7px;
+  }
+
+  .hint { font-size: 11.5px; color: var(--tg-hint, var(--dim)); line-height: 1.45; }
+  .warn { color: var(--yellow); font-size: 12.5px; line-height: 1.4; }
+  .big  { font-size: 25px; font-weight: 800; margin: 6px 0; color: var(--cyan); text-shadow: 0 0 16px rgba(35, 240, 255, .55); }
+  .big.gold { color: var(--yellow); text-shadow: 0 0 20px rgba(255, 217, 61, .8); }
+
+  .tag {
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(35, 240, 255, .13);
+    color: var(--cyan);
+    border: 1px solid rgba(35, 240, 255, .3);
+  }
+  .tag.gold { background: rgba(255, 217, 61, .14); color: var(--yellow); border-color: rgba(255, 217, 61, .4); }
+  .tag.pink { background: rgba(255, 63, 208, .14); color: var(--magenta); border-color: rgba(255, 63, 208, .4); }
+  .tag.green { background: rgba(75, 227, 161, .14); color: var(--green); border-color: rgba(75, 227, 161, .4); }
+
+  .kv {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.5px;
+    padding: 5px 0;
+    color: var(--dim);
+    border-bottom: 1px dashed rgba(90, 170, 255, .12);
+    gap: 8px;
+    position: relative;
+    z-index: 1;
+  }
+  .kv:last-of-type { border-bottom: 0; }
+  .kv b { color: var(--txt); font-weight: 800; }
+
+  /* ---------- BUTTONS (3D) ---------- */
+  .btn {
+    display: block;
+    width: 100%;
+    border: none;
+    border-radius: 14px;
+    padding: 13px 14px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: .2px;
+    color: #041018;
+    background: linear-gradient(135deg, #23f0ff, #4be3a1);
+    box-shadow:
+      0 0 20px rgba(35, 240, 255, .3),
+      0 4px 0 rgba(6, 60, 70, .65),
+      inset 0 1px 0 rgba(255, 255, 255, .5);
+    cursor: pointer;
+    transform: translateY(0);
+    transition: transform .1s ease, box-shadow .1s ease, opacity .12s ease;
+    margin-top: 9px;
+    position: relative;
+    z-index: 1;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow:
+      0 0 12px rgba(35, 240, 255, .2),
+      0 1px 0 rgba(6, 60, 70, .65),
+      inset 0 1px 0 rgba(255, 255, 255, .3);
+  }
+  .btn:disabled { opacity: .38; box-shadow: none; filter: grayscale(.55); cursor: default; }
+  .btn.magenta {
+    background: linear-gradient(135deg, #ff3fd0, #a45bff);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(255, 63, 208, .32), 0 4px 0 rgba(70, 8, 70, .65), inset 0 1px 0 rgba(255, 255, 255, .35);
+  }
+  .btn.magenta:active:not(:disabled) {
+    box-shadow: 0 0 12px rgba(255, 63, 208, .22), 0 1px 0 rgba(70, 8, 70, .65), inset 0 1px 0 rgba(255, 255, 255, .25);
+  }
+  .btn.yellow {
+    background: linear-gradient(135deg, #ffd93d, #ff9d2e);
+    box-shadow: 0 0 20px rgba(255, 217, 61, .28), 0 4px 0 rgba(90, 55, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .5);
+  }
+  .btn.yellow:active:not(:disabled) {
+    box-shadow: 0 0 12px rgba(255, 217, 61, .2), 0 1px 0 rgba(90, 55, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .3);
+  }
+  .btn.red {
+    background: linear-gradient(135deg, #ff5a78, #c92a5e);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(255, 90, 120, .32), 0 4px 0 rgba(80, 8, 30, .65), inset 0 1px 0 rgba(255, 255, 255, .35);
+  }
+  .btn.red:active:not(:disabled) {
+    box-shadow: 0 0 12px rgba(255, 90, 120, .22), 0 1px 0 rgba(80, 8, 30, .65), inset 0 1px 0 rgba(255, 255, 255, .25);
+  }
+  .btn.ghost {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
+    color: var(--txt);
+    border: 1px solid rgba(120, 200, 255, .22);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+  .btn.ghost:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0), inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+  .btn.ghost.danger { color: #ff8095; border-color: rgba(255, 90, 120, .35); }
+
+  .btn-row { display: flex; gap: 7px; margin-top: 9px; }
+  .btn-row .btn { flex: 1 1 0; margin-top: 0; }
+
+  /* ---------- SHIP 3D ---------- */
+  .ship-card {
+    text-align: center;
+    perspective: 800px;
+    overflow: hidden;
+    position: relative;
+    padding-top: 18px;
+  }
+  .ship-card::before {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(35, 240, 255, .75), transparent);
+    filter: drop-shadow(0 0 6px rgba(35, 240, 255, .9));
+    animation: scan 4.5s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 2;
+  }
+  @keyframes scan {
+    0%, 100% { top: 8%; opacity: 0; }
+    45%      { opacity: 1; }
+    50%      { top: 82%; opacity: 1; }
+    55%      { opacity: 1; }
+  }
+  .ship-card::after {
+    content: '';
+    position: absolute;
+    inset: -40%;
+    background: linear-gradient(115deg, transparent 38%, rgba(35, 240, 255, .07) 50%, transparent 62%);
+    animation: shimmer 6s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes shimmer {
+    0%   { transform: translateX(-35%) translateY(-35%) rotate(0deg); }
+    100% { transform: translateX(35%) translateY(35%) rotate(0deg); }
+  }
+
+  .ship {
+    display: inline-block;
+    font-size: 60px;
+    line-height: 1;
+    margin: 2px 0 6px;
+    transform-style: preserve-3d;
+    animation: ship-3d 5s ease-in-out infinite;
+    will-change: transform;
+    position: relative;
+    z-index: 1;
+  }
+  @keyframes ship-3d {
+    0%, 100% {
+      transform: rotateX(-10deg) rotateY(-25deg) translateZ(0);
+      filter: drop-shadow(0 0 20px rgba(35, 240, 255, .8));
+    }
+    50% {
+      transform: rotateX(-16deg) rotateY(25deg) translateZ(30px);
+      filter: drop-shadow(0 0 30px rgba(255, 63, 208, .9));
+    }
+  }
+  .ship-name { font-size: 16px; font-weight: 800; position: relative; z-index: 1; }
+  .ship-sub { font-size: 11.5px; color: var(--dim); margin-top: 3px; position: relative; z-index: 1; }
+
+  /* ---------- REELS 3D ---------- */
+  .reels {
+    display: flex;
+    gap: 9px;
+    justify-content: center;
+    margin: 6px 0 4px;
+    perspective: 600px;
+    perspective-origin: 50% 50%;
+  }
+  .reel {
+    width: 72px;
+    height: 84px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 38px;
+    background: linear-gradient(180deg, rgba(20, 30, 60, .95), rgba(8, 12, 26, .98));
+    border: 1px solid rgba(90, 200, 255, .25);
+    box-shadow:
+      inset 0 0 22px rgba(35, 240, 255, .14),
+      inset 0 3px 0 rgba(255, 255, 255, .06),
+      0 6px 16px rgba(0, 0, 0, .5);
+    transition: box-shadow .2s ease;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .reel.spin {
+    animation: reel-tumble .42s linear infinite;
+    border-color: rgba(35, 240, 255, .55);
+    box-shadow: 0 0 26px rgba(35, 240, 255, .45), inset 0 0 22px rgba(35, 240, 255, .22);
+  }
+  @keyframes reel-tumble {
+    0%   { transform: rotateX(0deg) translateZ(0); }
+    100% { transform: rotateX(360deg) translateZ(0); }
+  }
+  .reel.win {
+    border-color: var(--cyan);
+    box-shadow: 0 0 24px rgba(35, 240, 255, .55), inset 0 0 22px rgba(35, 240, 255, .25);
+    animation: reel-win .55s cubic-bezier(.25, 1.4, .4, 1);
+  }
+  @keyframes reel-win {
+    0%   { transform: rotateX(-24deg) scale(1.05); }
+    55%  { transform: rotateX(8deg) scale(1.16); }
+    100% { transform: rotateX(0deg) scale(1); }
+  }
+  .reel.jackpot {
+    border-color: var(--yellow);
+    box-shadow: 0 0 34px rgba(255, 217, 61, .85), 0 0 60px rgba(255, 63, 208, .5), inset 0 0 26px rgba(255, 217, 61, .35);
+    animation: reel-jackpot .8s cubic-bezier(.25, 1.4, .4, 1);
+  }
+  @keyframes reel-jackpot {
+    0%   { transform: rotateX(-30deg) scale(.9); filter: brightness(1); }
+    40%  { transform: rotateX(10deg) scale(1.25); filter: brightness(1.6); }
+    70%  { transform: rotateX(-4deg) scale(1.1); filter: brightness(1.3); }
+    100% { transform: rotateX(0deg) scale(1); filter: brightness(1); }
+  }
+
+  /* ---------- OPPONENTS ---------- */
+  .opp-row { display: flex; align-items: center; gap: 10px; }
+  .opp-ava {
+    width: 44px; height: 44px;
+    flex: 0 0 44px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    background: linear-gradient(160deg, rgba(255, 63, 208, .18), rgba(255, 63, 208, .06));
+    border: 1px solid rgba(255, 63, 208, .32);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 3px 10px rgba(0, 0, 0, .3);
+    position: relative;
+  }
+  .opp-ava::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, .12), transparent 50%);
+  }
+  .opp-info { min-width: 0; flex: 1 1 auto; }
+  .opp-name { font-size: 13.5px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .opp-sub { font-size: 11px; color: var(--dim); margin-top: 3px; }
+
+  .revenge-card { border-color: rgba(255, 63, 208, .45); box-shadow: 0 0 26px rgba(255, 63, 208, .18); }
+
+  .log { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+  .log li {
+    padding: 6px 0;
+    border-bottom: 1px dashed rgba(90, 170, 255, .1);
+    color: var(--dim);
+    line-height: 1.35;
+  }
+  .log li:last-child { border-bottom: 0; }
+  .log li.log-win  { color: var(--green); }
+  .log li.log-lose { color: #ff8095; }
+
+  /* ---------- UPGRADES ---------- */
+  .up-head { display: flex; gap: 10px; align-items: flex-start; position: relative; z-index: 1; }
+  .up-ico {
+    width: 40px; height: 40px; flex: 0 0 40px;
+    border-radius: 13px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    background: linear-gradient(160deg, rgba(35, 240, 255, .16), rgba(35, 240, 255, .04));
+    border: 1px solid rgba(35, 240, 255, .3);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 3px 10px rgba(0, 0, 0, .3);
+  }
+  .up-body { flex: 1 1 auto; min-width: 0; }
+  .up-name { font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .up-desc { font-size: 11.5px; color: var(--dim); margin-top: 3px; }
+
+  .pips { display: flex; gap: 4px; margin-top: 8px; }
+  .pips i {
+    flex: 1 1 0;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, .1);
+    box-shadow: inset 0 1px 0 rgba(0, 0, 0, .3);
+  }
+  .pips i.on {
+    background: linear-gradient(90deg, var(--cyan), var(--magenta));
+    box-shadow: 0 0 8px rgba(35, 240, 255, .6);
+  }
+
+  .jump-progress {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 10px 0 2px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--dim);
+    position: relative;
+    z-index: 1;
+  }
+  .jump-progress span {
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .05);
+    border: 1px solid rgba(90, 170, 255, .16);
+  }
+
+  /* ---------- BOSS ---------- */
+  .boss-head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; position: relative; z-index: 1; }
+  .boss-emoji {
+    font-size: 34px;
+    filter: drop-shadow(0 0 12px rgba(255, 63, 208, .7));
+    animation: ship-3d 4.2s ease-in-out infinite;
+    display: inline-block;
+    transform-style: preserve-3d;
+  }
+  .boss-name { font-size: 13.5px; font-weight: 800; }
+  .hpbar {
+    height: 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .07);
+    overflow: hidden;
+    border: 1px solid rgba(255, 63, 208, .3);
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, .45);
+    position: relative;
+    z-index: 1;
+  }
+  .hpfill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #ff3fd0, #ff7b3f);
+    box-shadow: 0 0 14px rgba(255, 63, 208, .7);
+    transition: width .35s ease;
+  }
+  .hp-text { font-size: 11px; color: var(--dim); text-align: right; margin-top: 5px; position: relative; z-index: 1; }
+
+  /* ---------- BOOSTERS ---------- */
+  .boost-row { display: flex; gap: 7px; margin-top: 9px; position: relative; z-index: 1; }
+  .boost-btn {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 9px 3px;
+    border-radius: 13px;
+    border: 1px solid rgba(255, 217, 61, .35);
+    background: linear-gradient(180deg, rgba(255, 217, 61, .14), rgba(255, 217, 61, .04));
+    color: var(--txt);
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: transform .1s, box-shadow .12s;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .07);
+  }
+  .boost-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 rgba(0,0,0,0), inset 0 1px 0 rgba(255,255,255,.07); }
+  .boost-btn:disabled { opacity: .4; filter: grayscale(.5); }
+  .boost-btn .b-ico { font-size: 17px; }
+  .boost-btn .b-cost { font-size: 10px; color: var(--yellow); }
+
+  .active-boost {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    margin-top: 9px;
+    background: linear-gradient(90deg, rgba(255, 217, 61, .16), rgba(255, 63, 208, .12));
+    border: 1px solid rgba(255, 217, 61, .4);
+    box-shadow: 0 0 18px rgba(255, 217, 61, .16);
+    font-size: 12px;
+    font-weight: 700;
+    position: relative;
+    z-index: 1;
+  }
+  .active-boost .ab-time {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    color: var(--yellow);
+  }
+
+  /* ---------- RPG ---------- */
+  .rpg-arena {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+    position: relative;
+    z-index: 1;
+  }
+  .rpg-side {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 10px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: linear-gradient(160deg, rgba(30, 44, 86, .85), rgba(10, 16, 34, .95));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 4px 14px rgba(0, 0, 0, .3);
+  }
+  .rpg-side.enemy { border-color: rgba(255, 90, 120, .4); background: linear-gradient(160deg, rgba(80, 20, 40, .65), rgba(20, 8, 18, .95)); }
+  .rpg-ava { font-size: 32px; text-align: center; line-height: 1.1; }
+  .rpg-name { font-size: 12px; font-weight: 800; text-align: center; margin: 3px 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rpg-bar {
+    height: 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .08);
+    overflow: hidden;
+    border: 1px solid rgba(90, 200, 255, .2);
+    margin-bottom: 4px;
+  }
+  .rpg-bar > i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    border-radius: 999px;
+    transition: width .3s ease;
+  }
+  .rpg-bar.hp > i { background: linear-gradient(90deg, #4be3a1, #23f0ff); box-shadow: 0 0 10px rgba(75, 227, 161, .6); }
+  .rpg-bar.enemy-hp > i { background: linear-gradient(90deg, #ff5a78, #ff9d2e); box-shadow: 0 0 10px rgba(255, 90, 120, .6); }
+  .rpg-bar.energy > i { background: linear-gradient(90deg, #a45bff, #23f0ff); box-shadow: 0 0 10px rgba(164, 91, 255, .6); }
+  .rpg-num { font-size: 10px; color: var(--dim); text-align: center; font-variant-numeric: tabular-nums; }
+
+  .rpg-log {
+    height: 90px;
+    overflow-y: auto;
+    border-radius: 12px;
+    padding: 8px 10px;
+    background: rgba(0, 0, 0, .35);
+    border: 1px solid rgba(90, 170, 255, .16);
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--dim);
+    margin-bottom: 9px;
+    position: relative;
+    z-index: 1;
+  }
+  .rpg-log div { padding: 2px 0; }
+  .rpg-log .l-me { color: var(--green); }
+  .rpg-log .l-en { color: #ff8095; }
+  .rpg-log .l-crit { color: var(--yellow); font-weight: 800; }
+  .rpg-log .l-info { color: var(--cyan); }
+
+  .rpg-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    position: relative;
+    z-index: 1;
+  }
+  .rpg-actions .btn { margin-top: 0; font-size: 12.5px; padding: 11px 6px; }
+
+  .rpg-result {
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 14px;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.45;
+    position: relative;
+    z-index: 1;
+  }
+  .rpg-result.win  { background: rgba(75, 227, 161, .12); border: 1px solid rgba(75, 227, 161, .45); color: var(--green); }
+  .rpg-result.lose { background: rgba(255, 90, 120, .12); border: 1px solid rgba(255, 90, 120, .45); color: #ff8095; }
+
+  .rpg-diff { display: flex; gap: 6px; margin-bottom: 9px; position: relative; z-index: 1; }
+  .rpg-diff button {
+    flex: 1 1 0;
+    padding: 8px 4px;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--dim);
+    background: rgba(255, 255, 255, .05);
+    border: 1px solid rgba(90, 170, 255, .16);
+    cursor: pointer;
+  }
+  .rpg-diff button.on {
+    color: var(--txt);
+    border-color: rgba(35, 240, 255, .55);
+    background: rgba(35, 240, 255, .14);
+    box-shadow: 0 0 14px rgba(35, 240, 255, .2);
+  }
+
+  /* ---------- RPG BETTING ---------- */
+  .bet-panel {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 9px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+  }
+  .bet-chip {
+    flex: 1 1 0;
+    min-width: 60px;
+    padding: 8px 4px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 217, 61, .35);
+    background: rgba(255, 217, 61, .08);
+    color: var(--gold);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+    transition: transform .1s, background .12s;
+  }
+  .bet-chip.on {
+    background: rgba(255, 217, 61, .25);
+    box-shadow: 0 0 14px rgba(255, 217, 61, .35);
+  }
+  .bet-chip:active { transform: scale(.95); }
+
+  /* ---------- DAILY QUESTS ---------- */
+  .quest-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px dashed rgba(90, 170, 255, .1);
+    font-size: 12.5px;
+    position: relative;
+    z-index: 1;
+  }
+  .quest-item:last-child { border-bottom: 0; }
+  .quest-check {
+    flex: 0 0 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(90, 170, 255, .2);
+    color: var(--dim);
+  }
+  .quest-check.done {
+    background: rgba(75, 227, 161, .2);
+    border-color: rgba(75, 227, 161, .5);
+    color: var(--green);
+  }
+  .quest-text { flex: 1 1 auto; min-width: 0; }
+  .quest-text small { display: block; font-size: 10.5px; color: var(--dim); margin-top: 2px; }
+  .quest-reward { font-size: 11px; font-weight: 800; color: var(--gold); white-space: nowrap; }
+
+  /* ---------- ACHIEVEMENTS ---------- */
+  .ach-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    position: relative;
+    z-index: 1;
+  }
+  .ach {
+    aspect-ratio: 1;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(90, 170, 255, .12);
+    font-size: 20px;
+    position: relative;
+    filter: grayscale(1) opacity(.35);
+    transition: filter .3s, box-shadow .3s;
+  }
+  .ach.unlocked {
+    filter: none;
+    border-color: rgba(255, 217, 61, .45);
+    background: rgba(255, 217, 61, .1);
+    box-shadow: 0 0 16px rgba(255, 217, 61, .2);
+  }
+  .ach small {
+    font-size: 8px;
+    font-weight: 800;
+    color: var(--dim);
+    text-align: center;
+    line-height: 1.1;
+    padding: 0 2px;
+  }
+  .ach.unlocked small { color: var(--gold); }
+
+  /* ---------- LEADERBOARD ---------- */
+  .lb { list-style: none; margin: 0; padding: 0; position: relative; z-index: 1; }
+  .lb-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px;
+    border-radius: 11px;
+    font-size: 12.5px;
+    color: var(--dim);
+  }
+  .lb-row.me {
+    background: linear-gradient(180deg, rgba(35, 240, 255, .16), rgba(35, 240, 255, .06));
+    border: 1px solid rgba(35, 240, 255, .38);
+    color: var(--txt);
+    box-shadow: 0 0 18px rgba(35, 240, 255, .18), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .lb-pos { width: 22px; font-weight: 800; text-align: center; color: var(--yellow); flex: 0 0 22px; }
+  .lb-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .lb-gal { flex: 0 0 auto; font-size: 11px; }
+  .lb-cred { flex: 0 0 58px; text-align: right; font-weight: 800; color: var(--txt); }
+
+  /* ---------- TAB BAR ---------- */
+  #tabbar {
+    position: relative;
+    z-index: 3;
+    flex: 0 0 auto;
+    display: flex;
+    border-top: 1px solid var(--line);
+    background: rgba(7, 10, 22, .86);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .tab {
+    flex: 1 1 0;
+    background: none;
+    border: none;
+    font-family: inherit;
+    color: #66759c;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 8px 0 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    transition: color .15s ease, transform .12s ease;
+    position: relative;
+  }
+  .tab .tab-ico { font-size: 18px; line-height: 1; transition: transform .2s ease; }
+  .tab.active { color: var(--cyan); text-shadow: 0 0 12px rgba(35, 240, 255, .75); }
+  .tab.active .tab-ico { transform: translateY(-2px) scale(1.15); filter: drop-shadow(0 0 8px rgba(35, 240, 255, .85)); }
+  .tab:active { transform: scale(.94); }
+  .tab .badge {
+    position: absolute;
+    top: 4px;
+    right: 50%;
+    margin-right: -20px;
+    min-width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background: var(--magenta);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 3px;
+    box-shadow: 0 0 10px rgba(255, 63, 208, .8);
+    animation: badge-pop .3s ease-out;
+  }
+  @keyframes badge-pop { from { transform: scale(0); } to { transform: scale(1); } }
+
+  /* ---------- MODAL ---------- */
+  #modal-root {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 100;
+    background: rgba(3, 6, 16, .78);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    perspective: 1000px;
+  }
+  #modal-root.open { display: flex; }
+
+  .modal {
+    width: 100%;
+    max-width: 360px;
+    max-height: 82vh;
+    overflow-y: auto;
+    background: linear-gradient(160deg, #17214a, #0a0f22);
+    border: 1px solid rgba(90, 200, 255, .32);
+    border-radius: 22px;
+    padding: 18px;
+    box-shadow: 0 30px 60px rgba(0, 0, 0, .6), 0 0 46px rgba(35, 240, 255, .22);
+    animation: pop .26s cubic-bezier(.2, .9, .3, 1.25);
+    transform-style: preserve-3d;
+  }
+  @keyframes pop {
+    from { transform: rotateX(-12deg) scale(.9); opacity: 0; }
+    to   { transform: rotateX(0deg) scale(1); opacity: 1; }
+  }
+  .modal-title {
+    font-size: 17px;
+    font-weight: 800;
+    margin-bottom: 10px;
+    letter-spacing: .2px;
+  }
+  .modal-body { font-size: 13.5px; line-height: 1.5; color: #cfe0ff; }
+  .modal-body p { margin: 6px 0; }
+  .modal-actions { display: flex; gap: 9px; margin-top: 15px; }
+  .modal-actions .btn { flex: 1 1 0; margin-top: 0; }
+
+  .pick-list { display: flex; flex-direction: column; gap: 7px; }
+  .pick-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+    padding: 10px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
+    border: 1px solid rgba(90, 200, 255, .22);
+    color: var(--txt);
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform .12s, box-shadow .12s;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+  .pick-row:active { transform: translateY(2px); box-shadow: 0 0 0 rgba(0, 0, 0, 0), inset 0 1px 0 rgba(255, 255, 255, .06); }
+  .pick-ava { font-size: 22px; flex: 0 0 auto; }
+  .pick-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  .pick-info b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick-info small { font-size: 11px; color: var(--dim); }
+  .pick-go { font-size: 18px; }
+
+  /* ---------- TOAST ---------- */
+  #toast-root {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 200;
+    padding: 0 16px;
+  }
+  .toast {
+    max-width: 92%;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #d7ecff;
+    background: rgba(20, 30, 60, .96);
+    border: 1px solid rgba(90, 200, 255, .38);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .5), 0 0 22px rgba(35, 240, 255, .2);
+    animation: toastIn .22s ease-out;
+    text-align: center;
+  }
+  @keyframes toastIn {
+    from { transform: translateY(14px) scale(.96); opacity: 0; }
+    to   { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  .toast.out { animation: toastOut .25s ease-in forwards; }
+  @keyframes toastOut {
+    to { transform: translateY(10px) scale(.96); opacity: 0; }
+  }
+  .toast.gold {
+    border-color: rgba(255, 217, 61, .55);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .5), 0 0 26px rgba(255, 217, 61, .35);
+    color: var(--gold);
+  }
+
+  /* ---------- TUTORIAL ---------- */
+  #tut-root {
+    position: fixed;
+    inset: 0;
+    z-index: 400;
+    display: none;
+  }
+  #tut-root.open { display: block; }
+  #tut-block {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: transparent;
+  }
+  #tut-spot {
+    position: fixed;
+    z-index: 2;
+    pointer-events: none;
+    border-radius: 14px;
+    transition: top .28s ease, left .28s ease, width .28s ease, height .28s ease;
+  }
+  #tut-bubble {
+    position: fixed;
+    z-index: 3;
+    width: min(330px, calc(100vw - 28px));
+    max-height: 70vh;
+    overflow-y: auto;
+    background: linear-gradient(160deg, #17214a, #0a0f22);
+    border: 1px solid rgba(90, 200, 255, .42);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 22px 52px rgba(0, 0, 0, .62), 0 0 34px rgba(35, 240, 255, .26);
+    animation: pop .26s cubic-bezier(.2, .9, .3, 1.25);
+  }
+  #tut-title {
+    font-size: 15px;
+    font-weight: 800;
+    margin-bottom: 6px;
+    letter-spacing: .2px;
+    color: var(--cyan);
+    text-shadow: 0 0 12px rgba(35, 240, 255, .45);
+  }
+  #tut-text { font-size: 13px; line-height: 1.5; color: #cfe0ff; }
+  #tut-actions { display: flex; gap: 8px; margin-top: 14px; }
+  #tut-actions .btn { margin-top: 0; padding: 11px 12px; font-size: 13px; }
+  #tut-dots { display: flex; gap: 5px; justify-content: center; margin-top: 12px; }
+  #tut-dots i {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(255, 255, 255, .18);
+    transition: background .2s, box-shadow .2s;
+  }
+  #tut-dots i.on { background: var(--cyan); box-shadow: 0 0 8px rgba(35, 240, 255, .85); }
+
+  /* ---------- JUMP OVERLAY ---------- */
+  #jump-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 50%, #0a1030 0%, #03040a 70%);
+  }
+  #jump-overlay.open { display: flex; }
+
+  #jump-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 0;
+  }
+
+  .jump-scene {
+    position: relative;
+    z-index: 2;
+    perspective: 900px;
+    width: 240px;
+    height: 240px;
+    transform-style: preserve-3d;
+  }
+  .jump-ship {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 120px;
+    height: 120px;
+    margin: -60px 0 0 -60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 64px;
+    transform-style: preserve-3d;
+    animation: jump-ship-fly 3.4s cubic-bezier(.4, .0, .2, 1) forwards;
+    filter: drop-shadow(0 0 30px rgba(35, 240, 255, .9)) drop-shadow(0 0 60px rgba(255, 63, 208, .6));
+  }
+  @keyframes jump-ship-fly {
+    0%   { transform: translateZ(-600px) translateY(40px) rotateX(-15deg) rotateY(-25deg) scale(.3); opacity: 0; }
+    18%  { opacity: 1; }
+    50%  { transform: translateZ(60px) translateY(-10px) rotateX(5deg) rotateY(25deg) scale(1.05); opacity: 1; }
+    80%  { transform: translateZ(400px) translateY(-40px) rotateX(-8deg) rotateY(40deg) scale(1.7); opacity: 1; }
+    100% { transform: translateZ(900px) translateY(-60px) rotateX(-12deg) rotateY(60deg) scale(2.4); opacity: 0; }
+  }
+
+  .jump-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 220px;
+    height: 220px;
+    margin: -110px 0 0 -110px;
+    border-radius: 50%;
+    border: 2px solid rgba(35, 240, 255, .8);
+    box-shadow: 0 0 40px rgba(35, 240, 255, .7), inset 0 0 40px rgba(35, 240, 255, .3);
+    transform: translateZ(-200px) rotateX(75deg);
+    animation: jump-ring-spin 3.4s linear infinite;
+    opacity: .8;
+  }
+  .jump-ring.r2 { border-color: rgba(255, 63, 208, .8); box-shadow: 0 0 40px rgba(255, 63, 208, .7), inset 0 0 40px rgba(255, 63, 208, .3); width: 300px; height: 300px; margin: -150px 0 0 -150px; animation-duration: 4.2s; animation-direction: reverse; }
+  .jump-ring.r3 { border-color: rgba(255, 217, 61, .8); box-shadow: 0 0 40px rgba(255, 217, 61, .7), inset 0 0 40px rgba(255, 217, 61, .3); width: 380px; height: 380px; margin: -190px 0 0 -190px; animation-duration: 5.5s; }
+  @keyframes jump-ring-spin {
+    0%   { transform: translateZ(-200px) rotateX(75deg) rotateZ(0deg); }
+    100% { transform: translateZ(-200px) rotateX(75deg) rotateZ(360deg); }
+  }
+
+  .jump-text {
+    position: relative;
+    z-index: 3;
+    margin-top: 28px;
+    text-align: center;
+    color: var(--cyan);
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-size: 14px;
+    text-shadow: 0 0 16px rgba(35, 240, 255, .9);
+    animation: jump-text-flicker 1.2s ease-in-out infinite;
+  }
+  .jump-sub {
+    position: relative;
+    z-index: 3;
+    margin-top: 6px;
+    color: var(--dim);
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+  .jump-progress-bar {
+    position: relative;
+    z-index: 3;
+    width: min(280px, 70vw);
+    height: 8px;
+    margin-top: 18px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .1);
+    overflow: hidden;
+    border: 1px solid rgba(35, 240, 255, .4);
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5);
+  }
+  .jump-progress-bar > i {
+    display: block;
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--cyan), var(--magenta), var(--yellow));
+    box-shadow: 0 0 18px rgba(35, 240, 255, .8);
+    transition: width .25s ease;
+  }
+  @keyframes jump-text-flicker {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .55; }
+  }
+
+  /* ---------- LOGIN STREAK ---------- */
+  .streak {
+    display: flex;
+    gap: 5px;
+    justify-content: space-between;
+    margin: 8px 0 4px;
+    position: relative;
+    z-index: 1;
+  }
+  .streak-day {
+    flex: 1 1 0;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(90, 170, 255, .12);
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--dim);
+    gap: 2px;
+  }
+  .streak-day.claimed {
+    background: rgba(75, 227, 161, .14);
+    border-color: rgba(75, 227, 161, .45);
+    color: var(--green);
+  }
+  .streak-day.today {
+    border-color: rgba(255, 217, 61, .6);
+    background: rgba(255, 217, 61, .14);
+    color: var(--gold);
+    box-shadow: 0 0 16px rgba(255, 217, 61, .35);
+    animation: pulse-gold 1.6s infinite;
+  }
+  @keyframes pulse-gold {
+    0%, 100% { box-shadow: 0 0 16px rgba(255, 217, 61, .35); }
+    50% { box-shadow: 0 0 26px rgba(255, 217, 61, .6); }
+  }
+  .streak-day .sd-ico { font-size: 15px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+    #jump-overlay { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <header id="topbar">
+    <div class="stat"><span class="ico">🌌</span><span class="val" id="v-galaxy">1</span></div>
+    <div class="stat"><span class="ico">💳</span><span class="val" id="v-credits">0</span></div>
+    <div class="stat coins"><span class="ico">🪙</span><span class="val" id="v-coins">0</span></div>
+    <div class="stat"><span class="ico">⛽</span><span class="val" id="v-fuel">0/0</span></div>
+    <div class="stat"><span class="ico">🛡️</span><span class="val" id="v-shields">0/0</span></div>
+    <button id="btn-friends" data-act="friends" aria-label="Топливо">+</button>
+  </header>
+
+  <main id="screens">
+    <section id="screen-hangar" class="screen active"></section>
+    <section id="screen-raids" class="screen"></section>
+    <section id="screen-rpg" class="screen"></section>
+    <section id="screen-upgrades" class="screen"></section>
+    <section id="screen-galaxy" class="screen"></section>
+  </main>
+
+  <nav id="tabbar">
+    <button class="tab active" data-tab="hangar"><span class="tab-ico">🚀</span><span>Ангар</span></button>
+    <button class="tab" data-tab="raids"><span class="tab-ico">⚔️</span><span>Рейды</span><span class="badge" id="badge-raids" style="display:none">!</span></button>
+    <button class="tab" data-tab="rpg"><span class="tab-ico">🗡️</span><span>RPG-бой</span></button>
+    <button class="tab" data-tab="upgrades"><span class="tab-ico">🛠</span><span>Прокачка</span></button>
+    <button class="tab" data-tab="galaxy"><span class="tab-ico">🌌</span><span>Галактика</span><span class="badge" id="badge-galaxy" style="display:none">!</span></button>
+  </nav>
+</div>
+
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<div id="tut-root" aria-hidden="true">
+  <div id="tut-block"></div>
+  <div id="tut-spot"></div>
+  <div id="tut-bubble">
+    <div id="tut-title"></div>
+    <div id="tut-text"></div>
+    <div id="tut-actions">
+      <button class="btn ghost" id="tut-skip" type="button">Пропустить</button>
+      <button class="btn" id="tut-next" type="button">Далее</button>
+    </div>
+    <div id="tut-dots"></div>
+  </div>
+</div>
+
+<!-- 3D-переход в новую галактику -->
+<div id="jump-overlay" aria-hidden="true">
+  <canvas id="jump-canvas"></canvas>
+  <div class="jump-scene">
+    <div class="jump-ring"></div>
+    <div class="jump-ring r2"></div>
+    <div class="jump-ring r3"></div>
+    <div class="jump-ship">🚀</div>
+  </div>
+  <div class="jump-text" id="jump-text">Прыжок в гиперпространство…</div>
+  <div class="jump-sub" id="jump-sub">Галактика →</div>
+  <div class="jump-progress-bar"><i id="jump-progress"></i></div>
+</div>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     0. TELEGRAM
+     ===================================================================== */
+  const TG = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+
+  function tgInit() {
+    if (!TG) return;
+    try {
+      if (TG.ready) TG.ready();
+      if (TG.expand) TG.expand();
+      if (TG.setHeaderColor) TG.setHeaderColor('#0b1020');
+      if (TG.setBackgroundColor) TG.setBackgroundColor('#070a16');
+      if (TG.disableVerticalSwipes) TG.disableVerticalSwipes();
+      const tp = TG.themeParams || {};
+      if (TG.colorScheme === 'dark') {
+        if (tp.text_color) document.documentElement.style.setProperty('--tg-text', tp.text_color);
+        if (tp.hint_color) document.documentElement.style.setProperty('--tg-hint', tp.hint_color);
+      }
+    } catch (e) {}
+  }
+
+  function haptic(kind) {
+    if (!TG || !TG.HapticFeedback) return;
+    try {
+      if (kind === 'light' || kind === 'medium' || kind === 'heavy' || kind === 'rigid' || kind === 'soft') {
+        TG.HapticFeedback.impactOccurred(kind);
+      } else if (kind === 'success' || kind === 'error' || kind === 'warning') {
+        TG.HapticFeedback.notificationOccurred(kind);
+      }
+    } catch (e) {}
+  }
+
+  /* =====================================================================
+     1. КОНСТАНТЫ
+     ===================================================================== */
+  const SAVE_KEY = 'star_heist_save_v3';
+
+  const FUEL_REGEN_MS = 10 * 60 * 1000;
+  const FRIEND_FUEL = 5;
+  const INVITE_REWARD_FUEL = 10;
+  const SPIN_COST = 1;
+  const MAX_LVL = 5;
+  const UPGRADE_COSTS = [50, 120, 250, 500, 900];
+  const DRONE_COSTS = [100, 250, 600, 1200, 2500];
+  const DRONE_MAX_LVL = 5;
+  const DRONE_MAX_HOURS = 8;
+  const BOSS_BASE_HP = 1000;
+  const SHIP_NAME = 'Неоновая Скамья';
+  const MAX_FUEL_EXTRA = 10;
+  const FUEL_EXTRA_STEP = 5;
+
+  const STAR_PACKS = [
+    { id: 'small',  stars: 5,  fuel: 10  },
+    { id: 'medium', stars: 15, fuel: 35  },
+    { id: 'large',  stars: 50, fuel: 120 }
+  ];
+
+  const BOOSTERS = [
+    { id: 'b1', hours: 1, mult: 1.5, cost: 150,  label: '1 ч' },
+    { id: 'b3', hours: 3, mult: 2.0, cost: 350,  label: '3 ч' },
+    { id: 'b5', hours: 5, mult: 3.0, cost: 600,  label: '5 ч' }
+  ];
+
+  const THEMES = {
+    hangar:   { a: [35, 240, 255],  b: [90, 70, 255]  },
+    raids:    { a: [255, 63, 208],  b: [255, 120, 60] },
+    rpg:      { a: [255, 150, 60],  b: [255, 63, 120] },
+    upgrades: { a: [75, 227, 161],  b: [255, 217, 61] },
+    galaxy:   { a: [160, 90, 255],  b: [35, 240, 255] }
+  };
+
+  const REEL_POOL = ['💰', '🛡️', '⚔️', '⛽', '✨', '💎', '🛸', '👽', '🌟', '🔮', '🎁', '💠', '🔥', '⚡', '🌠', '🧿', '🪙'];
+
+  const SPIN_TABLE = [
+    { id: 'credits',     weight: 30, symbols: ['💰', '💰', '💰'],        kind: 'credits' },
+    { id: 'shield',      weight: 14, symbols: ['🛡️', '🛡️', '🛡️'],       kind: 'shield' },
+    { id: 'raid',        weight: 11, symbols: ['⚔️', '⚔️', '⚔️'],        kind: 'raid' },
+    { id: 'fuel',        weight: 9,  symbols: ['⛽', '⛽', '⛽'],         kind: 'fuel' },
+    { id: 'bonus',       weight: 8,  symbols: ['✨', '✨', '✨'],         kind: 'bonus' },
+    { id: 'coins',       weight: 8,  symbols: ['🪙', '🪙', '🪙'],        kind: 'coins' },
+    { id: 'megaCredits', weight: 7,  symbols: ['💰', '💎', '💰'],        kind: 'megaCredits' },
+    { id: 'megaFuel',    weight: 5,  symbols: ['⛽', '⚡', '⛽'],         kind: 'megaFuel' },
+    { id: 'doubleShield',weight: 4,  symbols: ['🛡️', '🔆', '🛡️'],       kind: 'doubleShield' },
+    { id: 'boostGift',   weight: 3,  symbols: ['⚡', '🎁', '⚡'],         kind: 'boostGift' },
+    { id: 'jackpot',     weight: 2,  symbols: ['💎', '🌟', '💎'],        kind: 'jackpot' }
+  ];
+
+  const UPGRADE_DEFS = {
+    hull:      { name: 'Корпус',           icon: '🛡️', desc: function (l) { return '−' + (l * 10) + '% украденных кредитов'; } },
+    engine:    { name: 'Двигатель',        icon: '🚀', desc: function (l) { return (l * 8) + '% уклонения от рейда'; } },
+    weapon:    { name: 'Оружие',           icon: '⚔️', desc: function (l) { return '+' + (l * 6) + '% шанс рейда, +' + (l * 1.5) + '% добыча'; } },
+    shieldGen: { name: 'Генератор щитов',  icon: '🔆', desc: function (l) { return (1 + l) + ' макс. щитов'; } }
+  };
+  const UPGRADE_KEYS = ['hull', 'engine', 'weapon', 'shieldGen'];
+
+  const OPP_POOL = [
+    ['Капитан НЛО', '🛸'],
+    ['Барон Пыли', '👽'],
+    ['Космо-Пират Джо', '🏴‍☠️'],
+    ['Леди Туманность', '🌫️'],
+    ['Ржавый Дроид', '🤖'],
+    ['Синдикат Щупалец', '🐙'],
+    ['Дядюшка Метеор', '☄️'],
+    ['Гипер-Хомяк', '🐹'],
+    ['Курьер Бездны', '📦']
+  ];
+
+  const BOT_NAMES = [
+    'Кэп Немо', 'Звёздный Лис', 'Барон фон Буст', 'Космо Кот',
+    'Доктор Туманность', 'Гипер Джамп', 'Леди Квазар', 'Пилот Хвост'
+  ];
+
+  const RPG_ENEMIES = {
+    easy:   { name: 'Космическая крыса', emoji: '🐀', hp: 80,  atk: 9,  def: 2, reward: 90,  fuel: 0 },
+    normal: { name: 'Наёмник Пустоты',   emoji: '👾', hp: 150, atk: 15, def: 5, reward: 220, fuel: 1 },
+    hard:   { name: 'Тёмный Адмирал',    emoji: '👹', hp: 280, atk: 24, def: 9, reward: 520, fuel: 2 }
+  };
+
+  // RPG ставки
+  const RPG_BETS = [0, 50, 100, 250];
+
+  // Ежедневные квесты (шаблоны)
+  const DAILY_QUESTS = [
+    { id: 'spin3',  text: 'Прокрути барабан 3 раза',       ico: '🎰', target: 3,  coins: 15 },
+    { id: 'raid2',  text: 'Соверши 2 рейда',                 ico: '⚔️', target: 2,  coins: 20 },
+    { id: 'rpg1',   text: 'Победи в RPG-бою',                ico: '🗡️', target: 1,  coins: 25 },
+    { id: 'boss1',  text: 'Атакуй босса дня',                ico: '👾', target: 1,  coins: 20 },
+    { id: 'claim1', text: 'Собери доход дронов',             ico: '🤖', target: 1,  coins: 15 }
+  ];
+
+  // Достижения
+  const ACHIEVEMENTS = [
+    { id: 'first_spin', ico: '🎰', name: 'Первый спин',   check: function (s) { return s.stats.spins >= 1; } },
+    { id: 'spin50',     ico: '🔥', name: '50 спинов',     check: function (s) { return s.stats.spins >= 50; } },
+    { id: 'raid10',     ico: '⚔️', name: '10 рейдов',     check: function (s) { return s.stats.raids >= 10; } },
+    { id: 'rpg5',       ico: '🗡️', name: '5 RPG-побед',   check: function (s) { return s.rpgWins >= 5; } },
+    { id: 'jackpot1',   ico: '💎', name: 'Джекпот!',      check: function (s) { return s.stats.jackpots >= 1; } },
+    { id: 'boss5',      ico: '👾', name: '5 боссов',      check: function (s) { return s.stats.bossKills >= 5; } },
+    { id: 'gal3',       ico: '🌌', name: 'Галактика 3',   check: function (s) { return s.galaxy >= 3; } },
+    { id: 'rich1000',   ico: '💰', name: '1000 кредитов', check: function (s) { return s.credits >= 1000; } },
+    { id: 'coins100',   ico: '🪙', name: '100 монет',     check: function (s) { return s.coins >= 100; } },
+    { id: 'streak7',    ico: '📅', name: '7 дней подряд', check: function (s) { return s.loginStreak >= 7; } },
+    { id: 'bet_win',    ico: '🎲', name: 'Ставка сыграла',check: function (s) { return s.stats.betWins >= 1; } },
+    { id: 'drone_max',  ico: '🤖', name: 'Дроны MAX',     check: function (s) { return s.droneLevel >= DRONE_MAX_LVL; } }
+  ];
+
+  /* =====================================================================
+     2. HELPERS
+     ===================================================================== */
+  function randomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function formatNumber(n) {
+    n = Math.floor(Number(n) || 0);
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.0', '') + 'M';
+    if (n >= 1e4) return (n / 1e3).toFixed(1).replace('.0', '') + 'k';
+    return String(n);
+  }
+  function todayKey(d) {
+    const dt = d || new Date();
+    return dt.getFullYear() + '-' +
+      String(dt.getMonth() + 1).padStart(2, '0') + '-' +
+      String(dt.getDate()).padStart(2, '0');
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function $(sel) { return document.querySelector(sel); }
+  function $$(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = randomInt(0, i);
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function fmtTime(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h > 0) return h + 'ч ' + String(m).padStart(2, '0') + 'м';
+    return m + 'м ' + String(s).padStart(2, '0') + 'с';
+  }
+
+  /* =====================================================================
+     3. 3D STARFIELD
+     ===================================================================== */
+  let starfield = null;
+
+  function initStarfield() {
+    const canvas = document.getElementById('starfield');
+    if (!canvas) return null;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    let w = 0, h = 0, dpr = 1;
+    const FOV = 300;
+    const STAR_COUNT = 150;
+    const stars = [];
+
+    const themeA = THEMES.hangar.a.slice();
+    const themeB = THEMES.hangar.b.slice();
+    let targetA = THEMES.hangar.a.slice();
+    let targetB = THEMES.hangar.b.slice();
+
+    function resize() {
+      const parent = canvas.parentElement || document.body;
+      const rect = parent.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = Math.max(1, rect.width);
+      h = Math.max(1, rect.height);
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function resetStar(s, init) {
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 180 + Math.random() * 1100;
+      s.x = Math.cos(angle) * radius;
+      s.y = Math.sin(angle) * radius;
+      s.z = init ? Math.random() * 1800 + 80 : 1900 + Math.random() * 200;
+      s.pz = s.z;
+      s.br = randomInt(150, 225);
+      s.bg = randomInt(190, 240);
+      s.bb = 255;
+    }
+
+    function initStars() {
+      stars.length = 0;
+      for (let i = 0; i < STAR_COUNT; i++) {
+        const s = {};
+        resetStar(s, true);
+        stars.push(s);
+      }
+    }
+
+    function drawGlow(x, y, radius, col, alpha) {
+      const r = Math.round(col[0]), g = Math.round(col[1]), b = Math.round(col[2]);
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      grad.addColorStop(0,   'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')');
+      grad.addColorStop(.45, 'rgba(' + r + ',' + g + ',' + b + ',' + (alpha * .35) + ')');
+      grad.addColorStop(1,   'rgba(' + r + ',' + g + ',' + b + ',0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    let lastT = 0;
+    function loop(t) {
+      const dt = lastT ? Math.min(60, t - lastT) : 16;
+      lastT = t;
+
+      for (let i = 0; i < 3; i++) {
+        themeA[i] += (targetA[i] - themeA[i]) * 0.055;
+        themeB[i] += (targetB[i] - themeB[i]) * 0.055;
+      }
+
+      ctx.clearRect(0, 0, w, h);
+      drawGlow(w * 0.18, h * 0.06, Math.max(w, h) * 0.75, themeA, 0.15);
+      drawGlow(w * 0.92, h * 0.98, Math.max(w, h) * 0.85, themeB, 0.13);
+
+      const cx = w / 2;
+      const cy = h / 2;
+      const gal = (state && state.galaxy) || 1;
+      const speed = 0.35 + Math.min(1.2, (gal - 1) * 0.12);
+      const tR = themeA[0], tG = themeA[1], tB = themeA[2];
+
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        s.pz = s.z;
+        s.z -= dt * speed;
+        if (s.z < 1) { resetStar(s, false); continue; }
+
+        const sx = (s.x / s.z) * FOV + cx;
+        const sy = (s.y / s.z) * FOV + cy;
+        const px = (s.x / s.pz) * FOV + cx;
+        const py = (s.y / s.pz) * FOV + cy;
+
+        if (sx < -60 || sx > w + 60 || sy < -60 || sy > h + 60) continue;
+
+        const depth = 1 - s.z / 2100;
+        const alpha = Math.min(1, depth * 1.6);
+        const lineW = Math.max(0.5, depth * 2.4);
+
+        const rr = Math.round(s.br * 0.4 + tR * 0.6);
+        const gg = Math.round(s.bg * 0.4 + tG * 0.6);
+        const bb = Math.round(s.bb * 0.4 + tB * 0.6);
+
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(' + rr + ',' + gg + ',' + bb + ',' + alpha + ')';
+        ctx.lineWidth = lineW;
+        ctx.lineCap = 'round';
+        ctx.moveTo(px, py);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    resize();
+    initStars();
+    window.addEventListener('resize', resize);
+    requestAnimationFrame(loop);
+
+    return {
+      setTheme: function (tab) {
+        const th = THEMES[tab] || THEMES.hangar;
+        targetA = th.a.slice();
+        targetB = th.b.slice();
+      }
+    };
+  }
+
+  /* =====================================================================
+     3b. JUMP CANVAS
+     ===================================================================== */
+  function startJumpCanvas(overlay, onDone) {
+    const canvas = overlay.querySelector('#jump-canvas');
+    if (!canvas) { onDone(); return; }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { onDone(); return; }
+
+    let w = 0, h = 0, dpr = 1;
+    let raf = 0;
+    let start = performance.now();
+    const DURATION = 3400;
+
+    const stars = [];
+    const STAR_COUNT = 220;
+    let speed = 0;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = overlay.clientWidth;
+      h = overlay.clientHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function resetStar(s, init) {
+      s.angle = Math.random() * Math.PI * 2;
+      s.radius = Math.random() * 60 + 4;
+      s.z = init ? Math.random() * 1000 + 100 : 1000;
+      s.pz = s.z;
+    }
+
+    for (let i = 0; i < STAR_COUNT; i++) {
+      const s = {};
+      resetStar(s, true);
+      stars.push(s);
+    }
+
+    resize();
+    window.addEventListener('resize', resize);
+
+    function loop(t) {
+      const elapsed = t - start;
+      const k = Math.min(1, elapsed / DURATION);
+      const curve = Math.sin(k * Math.PI);
+      speed = 6 + curve * 55;
+      const hueA = 180 + k * 120;
+      const hueB = 300 + k * 60;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
+      g.addColorStop(0, 'hsla(' + hueA + ', 100%, 55%, .18)');
+      g.addColorStop(.5, 'hsla(' + hueB + ', 100%, 45%, .10)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        s.pz = s.z;
+        s.z -= speed;
+        if (s.z < 1) { resetStar(s, false); continue; }
+
+        const sx = (Math.cos(s.angle) * s.radius / s.z) * 300 + w / 2;
+        const sy = (Math.sin(s.angle) * s.radius / s.z) * 300 + h / 2;
+        const px = (Math.cos(s.angle) * s.radius / s.pz) * 300 + w / 2;
+        const py = (Math.sin(s.angle) * s.radius / s.pz) * 300 + h / 2;
+
+        const depth = 1 - s.z / 1100;
+        const alpha = Math.min(1, depth * 1.8);
+
+        ctx.beginPath();
+        ctx.strokeStyle = 'hsla(' + (hueA + (i % 30)) + ', 100%, 70%, ' + alpha + ')';
+        ctx.lineWidth = Math.max(0.4, depth * 2.6);
+        ctx.lineCap = 'round';
+        ctx.moveTo(px, py);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+      }
+
+      if (elapsed < DURATION) {
+        raf = requestAnimationFrame(loop);
+      } else {
+        cancelAnimationFrame(raf);
+        window.removeEventListener('resize', resize);
+        onDone();
+      }
+    }
+
+    raf = requestAnimationFrame(loop);
+
+    return function cancel() {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+    };
+  }
+
+  /* =====================================================================
+     4. STATE / SAVE / LOAD / RESET
+     ===================================================================== */
+  let state = null;
+  let currentTab = 'hangar';
+  let spinning = false;
+  let reelDisplay = ['💰', '🛡️', '⚔️'];
+  let tutActive = false;
+  let jumping = false;
+  let toastQueue = [];
+
+  function defaultState() {
+    return {
+      version: 3,
+      galaxy: 1,
+      credits: 0,
+      coins: 0,
+      fuel: 20,
+      lastFuelTs: Date.now(),
+      shields: 1,
+      upgrades: { hull: 0, engine: 0, weapon: 0, shieldGen: 0 },
+      fuelExtra: 0,
+      droneLevel: 0,
+      dronePending: 0,
+      lastSeenTs: Date.now(),
+      lastFriendFuelDate: null,
+      lastInviteRewardDate: null,
+      tutorialDone: false,
+      boss: { date: null, hp: 0, maxHp: 0, defeated: false },
+      opponents: [],
+      revengeTargetId: null,
+      bots: [],
+      raidCount: 0,
+      booster: null,
+      rpg: null,
+      rpgWins: 0,
+      rpgDiff: 'normal',
+      rpgBet: 0,
+      log: [],
+      stats: { spins: 0, raids: 0, jackpots: 0, bossKills: 0, betWins: 0 },
+      // Удержание: ежедневные квесты, логин-стрик, достижения
+      daily: { date: null, quests: [] },
+      loginStreak: 0,
+      lastLoginDate: null,
+      achievements: [],
+      // RPG ставки
+      betPending: false
+    };
+  }
+
+  function saveState() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.version !== 3) return null;
+
+      const base = defaultState();
+      const s = Object.assign(base, parsed);
+
+      s.upgrades = Object.assign({ hull: 0, engine: 0, weapon: 0, shieldGen: 0 }, parsed.upgrades || {});
+      UPGRADE_KEYS.forEach(function (k) {
+        s.upgrades[k] = clamp(Math.floor(Number(s.upgrades[k]) || 0), 0, MAX_LVL);
+      });
+
+      s.boss = Object.assign({ date: null, hp: 0, maxHp: 0, defeated: false }, parsed.boss || {});
+      s.stats = Object.assign({ spins: 0, raids: 0, jackpots: 0, bossKills: 0, betWins: 0 }, parsed.stats || {});
+      s.daily = Object.assign({ date: null, quests: [] }, parsed.daily || {});
+      if (!Array.isArray(s.achievements)) s.achievements = [];
+      s.credits = Math.max(0, Math.floor(Number(s.credits) || 0));
+      s.coins = Math.max(0, Math.floor(Number(s.coins) || 0));
+      s.fuel = Math.max(0, Math.floor(Number(s.fuel) || 0));
+      s.shields = Math.max(0, Math.floor(Number(s.shields) || 0));
+      s.galaxy = Math.max(1, Math.floor(Number(s.galaxy) || 1));
+      s.fuelExtra = clamp(Math.floor(Number(s.fuelExtra) || 0), 0, MAX_FUEL_EXTRA);
+      s.droneLevel = clamp(Math.floor(Number(s.droneLevel) || 0), 0, DRONE_MAX_LVL);
+      s.dronePending = Math.max(0, Number(s.dronePending) || 0);
+      s.raidCount = Math.max(0, Math.floor(Number(s.raidCount) || 0));
+      s.rpgWins = Math.max(0, Math.floor(Number(s.rpgWins) || 0));
+      s.loginStreak = Math.max(0, Math.floor(Number(s.loginStreak) || 0));
+      s.rpgBet = clamp(Math.floor(Number(s.rpgBet) || 0), 0, 250);
+      s.lastInviteRewardDate = s.lastInviteRewardDate || null;
+      s.lastLoginDate = s.lastLoginDate || null;
+      s.tutorialDone = !!s.tutorialDone;
+      if (!Array.isArray(s.log)) s.log = [];
+      if (!Array.isArray(s.opponents)) s.opponents = [];
+      if (!Array.isArray(s.bots)) s.bots = [];
+
+      if (s.booster && (!s.booster.until || s.booster.until < Date.now())) s.booster = null;
+      if (!RPG_ENEMIES[s.rpgDiff]) s.rpgDiff = 'normal';
+      if (s.rpg && s.rpg.enemyHp <= 0) s.rpg = null;
+
+      return s;
+    } catch (e) { return null; }
+  }
+
+  function resetState() {
+    state = defaultState();
+    ensureOpponents(true);
+    ensureBots(true);
+    ensureBoss(true);
+    regenFuel();
+    reelDisplay = ['💰', '🛡️', '⚔️'];
+    saveState();
+    closeModal();
+    render();
+  }
+
+  /* =====================================================================
+     5. ПРОИЗВОДНЫЕ
+     ===================================================================== */
+  function maxFuel() { return 20 + state.galaxy * 2 + state.fuelExtra * FUEL_EXTRA_STEP; }
+  function maxShields() { return 1 + state.upgrades.shieldGen; }
+  function galaxyMultiplier() { return 1 + (state.galaxy - 1) * 0.25; }
+  function bossDamage() { return 50 + state.upgrades.weapon * 20; }
+
+  function boostMultiplier() {
+    if (state.booster && state.booster.until > Date.now()) return state.booster.mult;
+    return 1;
+  }
+  function droneIncomePerHour() {
+    return 20 * (1 + state.galaxy * 0.5) * (1 + state.droneLevel) * boostMultiplier();
+  }
+  function droneCap() { return droneIncomePerHour() * DRONE_MAX_HOURS; }
+
+  function upgradeCost(key) {
+    const lvl = state.upgrades[key];
+    if (lvl >= MAX_LVL) return null;
+    return UPGRADE_COSTS[lvl] * state.galaxy;
+  }
+  function droneUpgradeCost() {
+    if (state.droneLevel >= DRONE_MAX_LVL) return null;
+    return DRONE_COSTS[state.droneLevel] * state.galaxy;
+  }
+  function fuelExpandCost() {
+    if (state.fuelExtra >= MAX_FUEL_EXTRA) return null;
+    return Math.round(120 * Math.pow(1.45, state.fuelExtra) * state.galaxy);
+  }
+  function canJump() {
+    return UPGRADE_KEYS.every(function (k) { return state.upgrades[k] >= MAX_LVL; });
+  }
+  function canClaimFriendFuel() {
+    return state.lastFriendFuelDate !== todayKey() && state.fuel < maxFuel();
+  }
+
+  /* =====================================================================
+     6. ТОПЛИВО
+     ===================================================================== */
+  function regenFuel() {
+    const now = Date.now();
+    const max = maxFuel();
+    if (state.fuel >= max) { state.fuel = max; state.lastFuelTs = now; return; }
+    if (!state.lastFuelTs || state.lastFuelTs > now) { state.lastFuelTs = now; return; }
+    const elapsed = now - state.lastFuelTs;
+    const gained = Math.floor(elapsed / FUEL_REGEN_MS);
+    if (gained > 0) {
+      state.fuel = Math.min(max, state.fuel + gained);
+      state.lastFuelTs += gained * FUEL_REGEN_MS;
+      if (state.fuel >= max) state.lastFuelTs = now;
+    }
+  }
+  function spendFuel(n) {
+    regenFuel();
+    if (state.fuel < n) return false;
+    const wasFull = state.fuel >= maxFuel();
+    state.fuel -= n;
+    if (wasFull) state.lastFuelTs = Date.now();
+    return true;
+  }
+  function addFuel(n) {
+    const before = state.fuel;
+    state.fuel = Math.min(maxFuel(), state.fuel + n);
+    return state.fuel - before;
+  }
+
+  function claimFriendFuel() {
+    if (state.lastFriendFuelDate === todayKey()) { toast('😴 Друзья уже помогли сегодня'); return; }
+    if (state.fuel >= maxFuel()) { toast('⛽ Бак уже полон'); return; }
+    state.lastFriendFuelDate = todayKey();
+    const gained = addFuel(FRIEND_FUEL);
+    haptic('light');
+    saveState(); render();
+    toast('🚀 Друзья прислали +' + gained + ' ⛽');
+  }
+
+  function inviteFriend() {
+    if (state.lastInviteRewardDate === todayKey()) { toast('✅ Ты уже приглашал сегодня'); return; }
+
+    const base = location.origin + location.pathname;
+    const ref = (TG && TG.initDataUnsafe && TG.initDataUnsafe.user)
+      ? TG.initDataUnsafe.user.id
+      : 'guest';
+    const appUrl = base + '?ref=' + encodeURIComponent(ref);
+    const shareUrl = 'https://t.me/share/url?url=' + encodeURIComponent(appUrl) +
+      '&text=' + encodeURIComponent('Присоединяйся к Star Heist! 🚀 Космические рейды, барабан и прокачка корабля.');
+
+    try {
+      if (TG && TG.openTelegramLink) TG.openTelegramLink(shareUrl);
+      else window.open(shareUrl, '_blank');
+    } catch (e) {
+      try { window.open(shareUrl, '_blank'); } catch (e2) {}
+    }
+
+    state.lastInviteRewardDate = todayKey();
+    const gained = addFuel(INVITE_REWARD_FUEL);
+    addLog('📨 Приглашение друга: +' + gained + ' ⛽', 'info');
+    haptic('success');
+    saveState(); render();
+    toast('📨 Спасибо за приглашение! +' + gained + ' ⛽');
+  }
+
+  function buyStarPack(packId) {
+    const pack = STAR_PACKS.find(function (p) { return p.id === packId; });
+    if (!pack) return;
+
+    showModal({
+      title: '⭐ Покупка топлива',
+      bodyHTML:
+        '<p>Купить <b>' + pack.fuel + ' ⛽</b> за <b>' + pack.stars + ' ⭐</b>?</p>' +
+        '<p class="hint">Стоимость списывается звёздами Telegram. Если бак почти полон — излишек сгорит.</p>',
+      buttons: [
+        { label: 'Отмена', cls: 'ghost' },
+        { label: 'Купить · ' + pack.stars + '⭐', cls: 'yellow', onClick: function () { grantStarFuel(pack); } }
+      ]
+    });
+  }
+
+  function grantStarFuel(pack) {
+    const gained = addFuel(pack.fuel);
+    haptic('success');
+    addLog('⭐ Покупка: +' + gained + ' ⛽ за ' + pack.stars + '⭐', 'info');
+    saveState(); render();
+    if (gained <= 0) toast('⛽ Бак уже полон');
+    else if (gained < pack.fuel) toast('⭐ +' + gained + ' ⛽ (бак почти полон)');
+    else toast('⭐ +' + gained + ' ⛽ добавлено');
+  }
+
+  function expandFuelTank() {
+    const cost = fuelExpandCost();
+    if (cost === null) { toast('⛽ Бак уже максимального размера'); return; }
+    if (state.credits < cost) { toast('💳 Не хватает кредитов'); return; }
+
+    state.credits -= cost;
+    state.fuelExtra += 1;
+    haptic('medium');
+    addLog('⛽ Бак расширен до ' + maxFuel() + ' (шаг ' + state.fuelExtra + '/' + MAX_FUEL_EXTRA + ')', 'info');
+    saveState(); render();
+    toast('⛽ Бак расширен! Теперь ' + maxFuel() + ' топлива');
+  }
+
+  function showFuelModal() {
+    const claimedToday = state.lastFriendFuelDate === todayKey();
+    const inviteReady = state.lastInviteRewardDate !== todayKey();
+    const fullTank = state.fuel >= maxFuel();
+    const canClaim = !claimedToday && !fullTank;
+    const expandCost = fuelExpandCost();
+
+    let claimLabel;
+    if (claimedToday) claimLabel = '✅ Топливо от друзей уже получено';
+    else if (fullTank) claimLabel = '⛽ Бак полон';
+    else claimLabel = '🎁 Забрать +' + FRIEND_FUEL + ' ⛽ от друзей';
+
+    const packsHtml = STAR_PACKS.map(function (p) {
+      return '<button class="pick-row" type="button" data-act="buy-stars" data-pack="' + p.id + '">' +
+        '<span class="pick-ava">⭐</span>' +
+        '<span class="pick-info"><b>+' + p.fuel + ' ⛽ топлива</b>' +
+        '<small>' + p.stars + ' звёзд Telegram</small></span>' +
+        '<span class="pick-go">' + p.stars + '⭐</span></button>';
+    }).join('');
+
+    showModal({
+      title: '⛽ Где взять топливо',
+      bodyHTML:
+        '<div class="section-title" style="margin-top:0">Друзья</div>' +
+        '<button class="btn ghost" type="button" data-act="claim-friend-fuel" data-close="1" ' +
+          (canClaim ? '' : 'disabled') + '>' + claimLabel + '</button>' +
+        '<button class="btn magenta" type="button" data-act="invite-friend" data-close="1" ' +
+          (inviteReady ? '' : 'disabled') + '>' +
+          (inviteReady ? '📨 Пригласить друга · +' + INVITE_REWARD_FUEL + ' ⛽' : '✅ Приглашение уже отправлено') +
+        '</button>' +
+
+        '<div class="section-title">Расширение бака</div>' +
+        '<button class="btn yellow" type="button" data-act="expand-fuel" data-close="1" ' +
+          (expandCost !== null && state.credits >= expandCost ? '' : 'disabled') + '>' +
+          (expandCost === null
+            ? '⛽ Бак максимального размера'
+            : '⛽ +' + FUEL_EXTRA_STEP + ' к баку · ' + formatNumber(expandCost) + ' 💳') +
+        '</button>' +
+        '<div class="hint" style="margin-top:6px">Сейчас бак: ' + maxFuel() + ' ⛽ · шаг ' +
+          state.fuelExtra + '/' + MAX_FUEL_EXTRA + '</div>' +
+
+        '<div class="section-title">Купить за звёзды Telegram</div>' +
+        '<div class="pick-list">' + packsHtml + '</div>',
+      buttons: [{ label: 'Закрыть', cls: 'ghost' }]
+    });
+  }
+
+  /* =====================================================================
+     7. ВНУТРЕННЯЯ ВАЛЮТА (🪙 монеты)
+     ===================================================================== */
+  function addCoins(n, reason) {
+    n = Math.max(0, Math.floor(n));
+    if (n <= 0) return 0;
+    state.coins += n;
+    if (reason) addLog('🪙 +' + n + ' монет: ' + reason, 'win');
+    return n;
+  }
+  function spendCoins(n) {
+    if (state.coins < n) return false;
+    state.coins -= n;
+    return true;
+  }
+
+  function showCoinShop() {
+    const items = [
+      { id: 'fuel5',  ico: '⛽', name: '+5 топлива',        cost: 20,  cls: '' },
+      { id: 'shield', ico: '🛡️', name: '+1 щит',            cost: 25,  cls: '' },
+      { id: 'boost',  ico: '⚡', name: 'Бустер ×2 на 1 ч',   cost: 60,  cls: 'yellow' },
+      { id: 'cred500',ico: '💳', name: '+500 кредитов',     cost: 80,  cls: 'magenta' }
+    ];
+
+    const html = items.map(function (it) {
+      const dis = state.coins < it.cost;
+      return '<button class="pick-row" type="button" data-act="buy-coin-item" data-item="' + it.id + '" ' +
+        (dis ? 'disabled' : '') + ' style="' + (dis ? 'opacity:.45;filter:grayscale(.4)' : '') + '">' +
+        '<span class="pick-ava">' + it.ico + '</span>' +
+        '<span class="pick-info"><b>' + it.name + '</b><small>Обмен на монеты</small></span>' +
+        '<span class="pick-go">🪙 ' + it.cost + '</span></button>';
+    }).join('');
+
+    showModal({
+      title: '🪙 Магазин монет',
+      bodyHTML:
+        '<p style="margin-top:0">У тебя <b style="color:var(--gold)">🪙 ' + state.coins + '</b> монет.</p>' +
+        '<div class="pick-list">' + html + '</div>' +
+        '<div class="hint" style="margin-top:10px">Монеты выпадают из барабана (🪙🪙🪙), за ежедневные квесты и достижения.</div>',
+      buttons: [{ label: 'Закрыть', cls: 'ghost' }]
+    });
+  }
+
+  function buyCoinItem(itemId) {
+    const prices = { fuel5: 20, shield: 25, boost: 60, cred500: 80 };
+    const cost = prices[itemId];
+    if (!cost || !spendCoins(cost)) { toast('🪙 Не хватает монет'); return; }
+
+    if (itemId === 'fuel5') {
+      const g = addFuel(5);
+      toast('⛽ +' + g + ' топлива');
+    } else if (itemId === 'shield') {
+      if (state.shields >= maxShields()) { state.credits += 25; toast('🛡️ Щиты полны → +25 💳'); }
+      else { state.shields += 1; toast('🛡️ +1 щит'); }
+    } else if (itemId === 'boost') {
+      grantBooster(2.0, 3600 * 1000, '1 ч');
+      toast('⚡ Бустер ×2 на 1 час!');
+    } else if (itemId === 'cred500') {
+      state.credits += 500;
+      toast('💳 +500 кредитов');
+    }
+    addLog('🪙 Покупка за монеты: ' + itemId, 'info');
+    haptic('success');
+    saveState(); render();
+  }
+
+  /* =====================================================================
+     8. БУСТЕРЫ ДОБЫЧИ
+     ===================================================================== */
+  function buyBooster(id) {
+    const b = BOOSTERS.find(function (x) { return x.id === id; });
+    if (!b) return;
+    if (state.credits < b.cost) { toast('💳 Не хватает кредитов'); return; }
+
+    state.credits -= b.cost;
+    grantBooster(b.mult, b.hours * 3600 * 1000, b.label);
+    addLog('⚡ Бустер ×' + b.mult + ' на ' + b.label + ' активирован', 'win');
+    saveState(); render();
+    toast('⚡ Бустер ×' + b.mult + ' на ' + b.label + ' активирован!');
+  }
+
+  function grantBooster(mult, durationMs) {
+    const now = Date.now();
+    if (state.booster && state.booster.until > now) {
+      state.booster.mult = Math.max(state.booster.mult, mult);
+      state.booster.until += durationMs;
+    } else {
+      state.booster = { mult: mult, until: now + durationMs };
+    }
+    haptic('medium');
+  }
+
+  function showBoostersModal() {
+    const active = state.booster && state.booster.until > Date.now();
+
+    const list = BOOSTERS.map(function (b) {
+      const dis = state.credits < b.cost;
+      return '<button class="pick-row" type="button" data-act="buy-booster" data-id="' + b.id + '" ' +
+        (dis ? 'disabled' : '') + ' style="' + (dis ? 'opacity:.45;filter:grayscale(.4)' : '') + '">' +
+        '<span class="pick-ava">⚡</span>' +
+        '<span class="pick-info"><b>×' + b.mult + ' к добыче · ' + b.label + '</b>' +
+        '<small>Усиливает доход дронов и награды</small></span>' +
+        '<span class="pick-go">' + formatNumber(b.cost) + ' 💳</span></button>';
+    }).join('');
+
+    showModal({
+      title: '⚡ Усилители добычи',
+      bodyHTML:
+        (active
+          ? '<div class="active-boost" style="margin:0 0 10px">⚡ Активен ×' + state.booster.mult +
+            ' <span class="ab-time">' + fmtTime(state.booster.until - Date.now()) + '</span></div>'
+          : '<p class="hint" style="margin-top:0">Усилитель не активен. Выбери один из вариантов:</p>') +
+        '<div class="pick-list">' + list + '</div>' +
+        '<div class="hint" style="margin-top:10px">Повторная покупка продлевает время и повышает множитель до большего.</div>',
+      buttons: [{ label: 'Закрыть', cls: 'ghost' }]
+    });
+  }
+
+  /* =====================================================================
+     9. ПРОТИВНИКИ / БОТЫ
+     ===================================================================== */
+  function makeOpponents(galaxy) {
+    const picked = shuffle(OPP_POOL).slice(0, 3);
+    return picked.map(function (pair, i) {
+      const baseCredits = randomInt(150, 500) * galaxy;
+      return {
+        id: 'op_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 8),
+        name: pair[0],
+        emoji: pair[1],
+        credits: baseCredits,
+        baseCredits: baseCredits,
+        defense: clamp(randomInt(1, 3) + Math.floor((galaxy - 1) * 0.8), 0, 15),
+        shields: Math.random() < 0.4 ? 1 : 0
+      };
+    });
+  }
+  function ensureOpponents(force) {
+    if (force || !Array.isArray(state.opponents) || state.opponents.length !== 3) {
+      state.opponents = makeOpponents(state.galaxy);
+      state.revengeTargetId = null;
+    }
+  }
+  function regenOpponents() {
+    if (!Array.isArray(state.opponents)) return;
+    state.opponents.forEach(function (o) {
+      const cap = o.baseCredits || (250 * state.galaxy);
+      if (o.credits < cap) o.credits = Math.min(cap, o.credits + Math.ceil(2 * state.galaxy));
+      if (o.shields < 1 && Math.random() < 0.01) o.shields = 1;
+    });
+  }
+  function ensureBots(force) {
+    if (force || !Array.isArray(state.bots) || state.bots.length !== BOT_NAMES.length) {
+      state.bots = BOT_NAMES.map(function (name) {
+        return { name: name, galaxy: randomInt(1, 2), credits: randomInt(80, 600) };
+      });
+    }
+  }
+  function tickBots() {
+    if (!Array.isArray(state.bots)) return;
+    state.bots.forEach(function (b) {
+      b.credits += randomInt(0, 6) * b.galaxy;
+      if (Math.random() < 0.012) b.galaxy += 1;
+    });
+  }
+
+  /* =====================================================================
+     10. БОСС
+     ===================================================================== */
+  function ensureBoss(force) {
+    const today = todayKey();
+    if (force || !state.boss || state.boss.date !== today || !state.boss.maxHp) {
+      const hp = BOSS_BASE_HP * state.galaxy;
+      state.boss = { date: today, hp: hp, maxHp: hp, defeated: false };
+    }
+  }
+  function attackBoss() {
+    ensureBoss();
+    if (state.boss.defeated) { toast('☠️ Босс уже повержен, жди завтра'); return; }
+    if (!spendFuel(1)) { toast('⛽ Не хватает топлива'); return; }
+
+    haptic('medium');
+    const dmg = bossDamage();
+    state.boss.hp = Math.max(0, state.boss.hp - dmg);
+    let msg = '💥 Урон ' + dmg + '!';
+
+    if (state.boss.hp <= 0) {
+      state.boss.defeated = true;
+      const reward = Math.round(500 * state.galaxy * boostMultiplier());
+      state.credits += reward;
+      state.shields = Math.min(maxShields(), state.shields + 1);
+      state.stats.bossKills = (state.stats.bossKills || 0) + 1;
+      addCoins(30, 'босс повержен');
+      addLog('👾 Левиафан повержен! +' + reward + ' 💳', 'win');
+      haptic('success');
+      msg = '🏆 Левиафан повержен! +' + formatNumber(reward) + ' 💳 и +1 🛡️';
+      questProgress('boss1', 1);
+    }
+    saveState(); render(); toast(msg);
+  }
+
+  /* =====================================================================
+     11. ЛОГ
+     ===================================================================== */
+  function addLog(text, type) {
+    state.log.unshift({ t: Date.now(), text: text, type: type || 'info' });
+    if (state.log.length > 10) state.log.length = 10;
+  }
+  function renderLog() {
+    if (!state.log || !state.log.length) {
+      return '<div class="hint">Пока пусто. Самое время кого-нибудь ограбить.</div>';
+    }
+    return '<ul class="log">' + state.log.map(function (e) {
+      return '<li class="log-' + esc(e.type) + '">' + esc(e.text) + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  /* =====================================================================
+     12. ЕЖЕДНЕВНЫЕ КВЕСТЫ / ЛОГИН-СТРИК / ДОСТИЖЕНИЯ
+     ===================================================================== */
+  function ensureDaily() {
+    const today = todayKey();
+    if (!state.daily || state.daily.date !== today) {
+      const picked = shuffle(DAILY_QUESTS).slice(0, 3).map(function (q) {
+        return { id: q.id, progress: 0, claimed: false };
+      });
+      state.daily = { date: today, quests: picked };
+    }
+  }
+
+  function questProgress(id, amount) {
+    ensureDaily();
+    state.daily.quests.forEach(function (q) {
+      if (q.id === id && !q.claimed) {
+        q.progress = Math.min(999, q.progress + amount);
+      }
+    });
+  }
+
+  function questTarget(id) {
+    const def = DAILY_QUESTS.find(function (q) { return q.id === id; });
+    return def ? def.target : 1;
+  }
+  function questDef(id) {
+    return DAILY_QUESTS.find(function (q) { return q.id === id; });
+  }
+
+  function claimQuest(idx) {
+    ensureDaily();
+    const q = state.daily.quests[idx];
+    if (!q || q.claimed) return;
+    const def = questDef(q.id);
+    if (!def) return;
+    if (q.progress < def.target) { toast('Квест ещё не выполнен'); return; }
+
+    q.claimed = true;
+    addCoins(def.coins, 'квест «' + def.text + '»');
+    haptic('success');
+    saveState(); render();
+    toast('🪙 +' + def.coins + ' монет за квест!', 'gold');
+  }
+
+  function updateLoginStreak() {
+    const today = todayKey();
+    if (state.lastLoginDate === today) return;
+
+    // проверяем, был ли вчерашний вход для продолжения стрика
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yKey = todayKey(yesterday);
+
+    if (state.lastLoginDate === yKey) {
+      state.loginStreak = (state.loginStreak || 0) + 1;
+    } else {
+      state.loginStreak = 1;
+    }
+    state.lastLoginDate = today;
+
+    // награда за вход
+    const bonus = state.loginStreak >= 7 ? 50 : (state.loginStreak >= 3 ? 25 : 10);
+    addCoins(bonus, 'ежедневный вход (день ' + state.loginStreak + ')');
+    addFuel(3);
+
+    if (state.loginStreak >= 3) {
+      setTimeout(function () { toast('📅 Стрик ' + state.loginStreak + ' дней! +' + bonus + ' 🪙 и +3 ⛽', 'gold'); }, 600);
+    }
+
+    saveState();
+  }
+
+  function checkAchievements() {
+    let changed = false;
+    ACHIEVEMENTS.forEach(function (a) {
+      if (state.achievements.indexOf(a.id) === -1 && a.check(state)) {
+        state.achievements.push(a.id);
+        addCoins(15, 'достижение «' + a.name + '»');
+        changed = true;
+      }
+    });
+    if (changed) {
+      saveState();
+    }
+  }
+
+  /* =====================================================================
+     13. БАРАБАН
+     ===================================================================== */
+  function rollSpinOutcome() {
+    const total = SPIN_TABLE.reduce(function (s, x) { return s + x.weight; }, 0);
+    let r = Math.random() * total;
+    for (let i = 0; i < SPIN_TABLE.length; i++) {
+      r -= SPIN_TABLE[i].weight;
+      if (r < 0) return SPIN_TABLE[i];
+    }
+    return SPIN_TABLE[0];
+  }
+
+  function applySpin(entry) {
+    const mult = galaxyMultiplier() * boostMultiplier();
+    const kind = entry.kind;
+
+    if (kind === 'credits') {
+      const gain = Math.round(randomInt(10, 30) * mult);
+      state.credits += gain;
+      addLog('💰 Барабан: +' + gain + ' 💳', 'win');
+      return {
+        title: '💰 Кредиты!',
+        bodyHTML: '<p class="big">+' + formatNumber(gain) + ' 💳</p>' +
+                  '<p class="hint">Множитель ×' + mult.toFixed(2) + '</p>'
+      };
+    }
+
+    if (kind === 'coins') {
+      const gain = randomInt(3, 8);
+      addCoins(gain, 'барабан');
+      return {
+        title: '🪙 Монеты!',
+        bodyHTML: '<p class="big gold">+' + gain + ' 🪙</p>' +
+                  '<p class="hint">Внутренняя валюта для магазина.</p>'
+      };
+    }
+
+    if (kind === 'shield') {
+      const max = maxShields();
+      if (state.shields >= max) {
+        state.credits += 25;
+        return {
+          title: '🛡️ Щиты',
+          bodyHTML: '<p>Щиты уже на максимуме (' + max + '). Вместо щита — компенсация <b>+25 💳</b>.</p>'
+        };
+      }
+      state.shields += 1;
+      addLog('🛡️ Барабан: +1 щит', 'win');
+      return {
+        title: '🛡️ Щит!',
+        bodyHTML: '<p class="big">+1 🛡️</p><p class="hint">Теперь ' + state.shields + ' / ' + max + '</p>'
+      };
+    }
+
+    if (kind === 'fuel') {
+      const gained = addFuel(3);
+      if (gained > 0) addLog('⛽ Барабан: +' + gained + ' топлива', 'info');
+      return {
+        title: '⛽ Топливо!',
+        bodyHTML: '<p class="big">+' + gained + ' ⛽</p>' +
+                  '<p class="hint">Бак: ' + state.fuel + ' / ' + maxFuel() + '</p>' +
+                  (gained === 0 ? '<p class="warn">Бак был полон.</p>' : '')
+      };
+    }
+
+    if (kind === 'bonus') {
+      const pick = randomInt(0, 2);
+      if (pick === 0) {
+        const gain = Math.round(50 * boostMultiplier());
+        state.credits += gain;
+        addLog('✨ Бонус: +' + gain + ' 💳', 'win');
+        return { title: '✨ Бонус!', bodyHTML: '<p class="big">+' + formatNumber(gain) + ' 💳</p>' };
+      }
+      if (pick === 1) {
+        if (state.shields >= maxShields()) {
+          state.credits += 25;
+          return { title: '✨ Бонус!', bodyHTML: '<p>Щиты на максимуме → <b>+25 💳</b></p>' };
+        }
+        state.shields += 1;
+        addLog('✨ Бонус: +1 щит', 'win');
+        return { title: '✨ Бонус!', bodyHTML: '<p class="big">+1 🛡️</p>' };
+      }
+      const gained = addFuel(2);
+      if (gained > 0) addLog('✨ Бонус: +' + gained + ' топлива', 'info');
+      return {
+        title: '✨ Бонус!',
+        bodyHTML: '<p class="big">+' + gained + ' ⛽</p>' +
+                  (gained === 0 ? '<p class="warn">Бак был полон — бонус испарился в вакууме.</p>' : '')
+      };
+    }
+
+    if (kind === 'megaCredits') {
+      const gain = Math.round(randomInt(80, 160) * mult);
+      state.credits += gain;
+      addLog('💠 Мега-кредиты: +' + gain + ' 💳', 'win');
+      return {
+        title: '💠 Мега-кредиты!',
+        bodyHTML: '<p class="big">+' + formatNumber(gain) + ' 💳</p>' +
+                  '<p class="hint">Связка 💰💎💰 сработала!</p>'
+      };
+    }
+
+    if (kind === 'megaFuel') {
+      const gained = addFuel(8);
+      if (gained > 0) addLog('⚡ Мега-топливо: +' + gained + ' ⛽', 'win');
+      return {
+        title: '⚡ Мега-топливо!',
+        bodyHTML: '<p class="big">+' + gained + ' ⛽</p>' +
+                  '<p class="hint">Бак: ' + state.fuel + ' / ' + maxFuel() + '</p>' +
+                  (gained === 0 ? '<p class="warn">Бак был полон.</p>' : '')
+      };
+    }
+
+    if (kind === 'doubleShield') {
+      const max = maxShields();
+      let gained = 0;
+      while (gained < 2 && state.shields < max) { state.shields += 1; gained += 1; }
+      const comp = (2 - gained) * 25;
+      if (comp > 0) state.credits += comp;
+      addLog('🔆 Двойной щит: +' + gained + ' 🛡️', 'win');
+      return {
+        title: '🔆 Двойной щит!',
+        bodyHTML: '<p class="big">+' + gained + ' 🛡️</p>' +
+                  (comp > 0 ? '<p class="warn">Часть щитов не влезла — компенсация +' + comp + ' 💳</p>' : '') +
+                  '<p class="hint">Теперь ' + state.shields + ' / ' + max + '</p>'
+      };
+    }
+
+    if (kind === 'boostGift') {
+      grantBooster(1.5, 3600 * 1000);
+      addLog('🎁 Подарок: бустер ×1.5 на 1 ч', 'win');
+      return {
+        title: '🎁 Подарок!',
+        bodyHTML: '<p class="big">⚡ Бустер ×1.5</p>' +
+                  '<p class="hint">Бесплатный усилитель на 1 час активирован.</p>'
+      };
+    }
+
+    if (kind === 'jackpot') {
+      const credits = Math.round(randomInt(400, 800) * mult);
+      state.credits += credits;
+      const fuelGain = addFuel(15);
+      const shieldMax = maxShields();
+      let shieldsGain = 0;
+      while (shieldsGain < 2 && state.shields < shieldMax) { state.shields += 1; shieldsGain += 1; }
+      const coinGain = randomInt(20, 40);
+      addCoins(coinGain, 'ДЖЕКПОТ');
+      grantBooster(1.5, 3600 * 1000);
+      state.stats.jackpots = (state.stats.jackpots || 0) + 1;
+      haptic('success');
+      addLog('💎 ДЖЕКПОТ! +' + credits + ' 💳, +' + fuelGain + ' ⛽, +' + coinGain + ' 🪙', 'win');
+      return {
+        title: '💎 ДЖЕКПОТ!!!',
+        bodyHTML:
+          '<p class="big gold">+' + formatNumber(credits) + ' 💳</p>' +
+          '<p class="big">+' + fuelGain + ' ⛽ · +' + shieldsGain + ' 🛡️ · +' + coinGain + ' 🪙</p>' +
+          '<p class="hint">Бонус: бустер ×1.5 на 1 час. Невероятная удача!</p>',
+        jackpot: true
+      };
+    }
+
+    return {
+      title: '⚔️ Рейд!',
+      bodyHTML: '<p>Барабан указал на цель. Выбери, кого грабим.</p>',
+      picker: true
+    };
+  }
+
+  function doSpin() {
+    if (spinning) return;
+    if (state.fuel < SPIN_COST) { toast('⛽ Не хватает топлива'); return; }
+
+    spendFuel(SPIN_COST);
+    state.stats.spins = (state.stats.spins || 0) + 1;
+    questProgress('spin3', 1);
+    haptic('light');
+    saveState();
+    render();
+
+    spinning = true;
+
+    const entry = rollSpinOutcome();
+    const finalSymbols = entry.symbols;
+
+    const reels = $$('#screen-hangar .reel');
+
+    reels.forEach(function (r) {
+      r.classList.remove('win', 'jackpot');
+      r.classList.add('spin');
+    });
+
+    const timer = setInterval(function () {
+      reels.forEach(function (r) {
+        r.textContent = REEL_POOL[randomInt(0, REEL_POOL.length - 1)];
+      });
+    }, 55);
+
+    setTimeout(function () {
+      clearInterval(timer);
+      reels.forEach(function (r, i) {
+        setTimeout(function () {
+          r.classList.remove('spin');
+          if (entry.kind === 'jackpot') r.classList.add('jackpot');
+          else r.classList.add('win');
+          r.textContent = finalSymbols[i];
+          haptic('light');
+        }, i * 130);
+      });
+    }, 650);
+
+    const totalDelay = 650 + 130 * 2 + 250;
+
+    setTimeout(function () {
+      spinning = false;
+      reelDisplay = finalSymbols.slice();
+
+      const result = applySpin(entry);
+      checkAchievements();
+      saveState();
+      render();
+
+      if (result.picker) showRaidPicker();
+      else showModal({
+        title: result.title,
+        bodyHTML: result.bodyHTML,
+        buttons: [{ label: entry.kind === 'jackpot' ? 'Забрать! 💎' : 'Ок', cls: entry.kind === 'jackpot' ? 'yellow' : '' }]
+      });
+    }, totalDelay);
+  }
+
+  /* =====================================================================
+     14. РЕЙДЫ
+     ===================================================================== */
+  function doRaid(opId, isRevenge) {
+    if (spinning) return;
+    const op = state.opponents.find(function (o) { return o.id === opId; });
+    if (!op) { toast('Цель уже улетела'); return; }
+
+    haptic('medium');
+    const w = state.upgrades.weapon;
+    const chance = clamp(0.55 + w * 0.06 - op.defense * 0.03, 0.15, 0.9);
+
+    let title = '';
+    let body = '';
+
+    if (op.shields > 0) {
+      op.shields -= 1;
+      title = '🛡️ Щит цели!';
+      body = '<p>' + op.emoji + ' <b>' + esc(op.name) + '</b> активировал щит. Щит сгорел, добыча: <b>0</b> 💳.</p>';
+      addLog('🛡️ ' + op.name + ': щит поглотил атаку', 'lose');
+    } else if (Math.random() < chance) {
+      const base = Math.min(
+        Math.floor(op.credits * (0.08 + w * 0.015)),
+        Math.floor(op.credits * 0.3)
+      );
+      const bonus = isRevenge ? Math.floor(base * 0.25) : 0;
+      const total = Math.round((base + bonus) * boostMultiplier());
+
+      op.credits = Math.max(0, op.credits - base);
+      state.credits += total;
+
+      title = '✅ Рейд удался!';
+      body = '<p>Ты вынес <b>' + formatNumber(total) + '</b> 💳 у ' + op.emoji + ' <b>' + esc(op.name) + '</b>' +
+             (bonus ? ' <span class="warn">(включая +25% за месть)</span>' : '') + '.</p>';
+      addLog('⚔️ Рейд на ' + op.name + ': +' + total + ' 💳', 'win');
+
+      if (isRevenge && state.revengeTargetId === op.id) state.revengeTargetId = null;
+      haptic('success');
+    } else {
+      title = '💥 Рейд провалился';
+      body = '<p>' + op.emoji + ' <b>' + esc(op.name) + '</b> отбился. Добыча: <b>0</b> 💳.</p>' +
+             '<p class="hint">Шанс успеха был ' + Math.round(chance * 100) + '%.</p>';
+      addLog('💥 Провал рейда на ' + op.name, 'lose');
+    }
+
+    state.raidCount = (state.raidCount || 0) + 1;
+    state.stats.raids = (state.stats.raids || 0) + 1;
+    questProgress('raid2', 1);
+    body += maybeRobbed();
+
+    checkAchievements();
+    saveState();
+    render();
+
+    showModal({ title: title, bodyHTML: body, buttons: [{ label: 'Ок', cls: '' }] });
+  }
+
+  function maybeRobbed() {
+    if (state.raidCount % 5 !== 0) return '';
+    if (!state.opponents.length) return '';
+
+    const op = state.opponents[randomInt(0, state.opponents.length - 1)];
+
+    const dodge = Math.min(0.4, state.upgrades.engine * 0.08);
+    if (Math.random() < dodge) {
+      addLog('💨 Уклонение от атаки ' + op.name, 'info');
+      return '<p class="warn">💨 ' + op.emoji + ' <b>' + esc(op.name) + '</b> атаковал, но двигатель увёл корабль от удара.</p>';
+    }
+
+    if (state.shields > 0) {
+      state.shields -= 1;
+      addLog('🛡️ Щит поглотил атаку ' + op.name, 'info');
+      return '<p class="warn">🛡️ ' + op.emoji + ' <b>' + esc(op.name) + '</b> атаковал — щит поглотил удар.</p>';
+    }
+
+    const base = Math.floor(state.credits * 0.10);
+    const reduction = state.upgrades.hull * 0.10;
+    const stolen = Math.max(0, Math.floor(base * (1 - reduction)));
+
+    state.credits = Math.max(0, state.credits - stolen);
+    state.revengeTargetId = op.id;
+
+    addLog('💀 ' + op.name + ' ограбил тебя на ' + stolen + ' 💳', 'lose');
+    haptic('error');
+
+    return '<p class="warn">💀 ' + op.emoji + ' <b>' + esc(op.name) + '</b> ограбил тебя на <b>' +
+           formatNumber(stolen) + '</b> 💳. Доступна месть!</p>';
+  }
+
+  function showRaidPicker() {
+    const list = state.opponents.map(function (o) {
+      return '<button class="pick-row" data-act="raid" data-id="' + o.id + '" data-close="1">' +
+        '<span class="pick-ava">' + o.emoji + '</span>' +
+        '<span class="pick-info"><b>' + esc(o.name) + '</b>' +
+        '<small>' + formatNumber(o.credits) + ' 💳 · защита ' + o.defense + '</small></span>' +
+        '<span class="pick-go">⚔️</span></button>';
+    }).join('');
+
+    showModal({
+      title: '⚔️ Выбери цель',
+      bodyHTML: '<div class="pick-list">' + list + '</div>',
+      buttons: [{ label: 'Позже', cls: 'ghost' }]
+    });
+  }
+
+  /* =====================================================================
+     15. ПРОКАЧКА
+     ===================================================================== */
+  function buyUpgrade(key) {
+    if (!state.upgrades.hasOwnProperty(key)) return;
+    const cost = upgradeCost(key);
+    if (cost === null) { toast('Уже максимум'); return; }
+    if (state.credits < cost) { toast('💳 Не хватает кредитов'); return; }
+
+    state.credits -= cost;
+    state.upgrades[key] += 1;
+
+    haptic('medium');
+    addLog('🛠 ' + UPGRADE_DEFS[key].name + ' → ур. ' + state.upgrades[key], 'info');
+    checkAchievements();
+    saveState(); render();
+    toast('🛠 ' + UPGRADE_DEFS[key].name + ' улучшен до ' + state.upgrades[key]);
+  }
+
+  function upgradeDrone() {
+    const cost = droneUpgradeCost();
+    if (cost === null) { toast('Дроны уже максимального уровня'); return; }
+    if (state.credits < cost) { toast('💳 Не хватает кредитов'); return; }
+
+    state.credits -= cost;
+    state.droneLevel += 1;
+
+    haptic('medium');
+    addLog('🤖 Дроны → ур. ' + state.droneLevel, 'info');
+    checkAchievements();
+    saveState(); render();
+    toast('🤖 Дроны прокачаны до ур. ' + state.droneLevel);
+  }
+
+  /* =====================================================================
+     16. ПРЫЖОК
+     ===================================================================== */
+  function doJump() {
+    if (!canJump()) { toast('🛠 Сначала прокачай все ветки до 5'); return; }
+    if (jumping) return;
+
+    showModal({
+      title: '🌀 Прыжок в новую галактику',
+      bodyHTML: '<p>Все улучшения и кредиты сбросятся. Галактика станет сложнее, но награды — больше.</p>' +
+                '<p class="hint">Топливо будет восстановлено, щиты сброшены к 1, появятся новые противники.</p>',
+      buttons: [
+        { label: 'Отмена', cls: 'ghost' },
+        { label: 'Прыгнуть 🚀', cls: 'magenta', onClick: function () { playJumpSequence(); } }
+      ]
+    });
+  }
+
+  function playJumpSequence() {
+    if (jumping) return;
+    jumping = true;
+    haptic('heavy');
+
+    const overlay = document.getElementById('jump-overlay');
+    const textEl = document.getElementById('jump-text');
+    const subEl = document.getElementById('jump-sub');
+    const progressEl = document.getElementById('jump-progress');
+
+    textEl.textContent = 'Прыжок в гиперпространство…';
+    subEl.textContent = 'Галактика ' + state.galaxy + ' → ?';
+    progressEl.style.width = '0%';
+
+    overlay.classList.add('open');
+    overlay.setAttribute('aria-hidden', 'false');
+
+    let p = 0;
+    const progTimer = setInterval(function () {
+      p = Math.min(100, p + randomInt(2, 7));
+      progressEl.style.width = p + '%';
+      if (p >= 60 && p < 95) subEl.textContent = 'Скачок сквозь звёздный туннель…';
+    }, 120);
+
+    const cancelJump = startJumpCanvas(overlay, function () {
+      clearInterval(progTimer);
+      progressEl.style.width = '100%';
+      textEl.textContent = 'Прибытие…';
+      subEl.textContent = 'Галактика ' + (state.galaxy + 1);
+
+      setTimeout(function () {
+        performJump();
+
+        overlay.classList.remove('open');
+        overlay.setAttribute('aria-hidden', 'true');
+        jumping = false;
+
+        showModal({
+          title: '🌌 Прыжок совершён!',
+          bodyHTML: '<p>Ты в галактике <b>' + state.galaxy + '</b>.</p>' +
+                    '<p class="big">×' + galaxyMultiplier().toFixed(2) + '</p>' +
+                    '<p class="hint">Множитель наград вырос. Противники стали сильнее. Топливо: ' + maxFuel() + ' ⛽.</p>',
+          buttons: [{ label: 'Погнали 🚀', cls: '' }]
+        });
+        haptic('success');
+      }, 450);
+    });
+
+    setTimeout(function () {
+      if (jumping) {
+        if (cancelJump) cancelJump();
+        clearInterval(progTimer);
+        overlay.classList.remove('open');
+        overlay.setAttribute('aria-hidden', 'true');
+        jumping = false;
+      }
+    }, 6000);
+  }
+
+  function performJump() {
+    state.galaxy += 1;
+    state.upgrades = { hull: 0, engine: 0, weapon: 0, shieldGen: 0 };
+    state.credits = 0;
+    state.shields = 1;
+    state.fuel = maxFuel();
+    state.lastFuelTs = Date.now();
+    state.revengeTargetId = null;
+    state.raidCount = 0;
+    state.opponents = makeOpponents(state.galaxy);
+    state.boss = { date: null, hp: 0, maxHp: 0, defeated: false };
+    state.booster = null;
+    state.rpg = null;
+    ensureBoss(true);
+    // монеты НЕ сбрасываются — внутренняя валюта сохраняется
+    addCoins(20, 'прыжок в галактику ' + state.galaxy);
+    checkAchievements();
+    addLog('🌀 Прыжок в галактику ' + state.galaxy, 'info');
+    saveState(); render();
+  }
+
+  /* =====================================================================
+     17. ДРОНЫ
+     ===================================================================== */
+  function accrueDrones() {
+    const now = Date.now();
+    let elapsed = now - (state.lastSeenTs || now);
+    if (elapsed < 0) elapsed = 0;
+    state.lastSeenTs = now;
+
+    if (elapsed < 1000) return 0;
+
+    const perHour = droneIncomePerHour();
+    let earned = (perHour * elapsed) / 3600000;
+
+    const cap = droneCap();
+    state.dronePending = Math.min(cap, (state.dronePending || 0) + earned);
+    return Math.floor(earned);
+  }
+
+  function claimDroneIncome() {
+    const got = Math.floor(state.dronePending || 0);
+    if (got < 1) { toast('🤖 Дроны ещё копят'); return; }
+
+    state.dronePending -= got;
+    state.credits += got;
+    questProgress('claim1', 1);
+
+    haptic('success');
+    addLog('🤖 Дроны принесли ' + got + ' 💳', 'win');
+    saveState(); render();
+    toast('🤖 +' + formatNumber(got) + ' 💳 от дронов');
+  }
+
+  /* =====================================================================
+     18. RPG-БОЙ СО СТАВКАМИ
+     ===================================================================== */
+  function rpgStart(diff) {
+    const e = RPG_ENEMIES[diff] || RPG_ENEMIES.normal;
+    const bet = state.rpgBet || 0;
+
+    if (bet > 0 && state.coins < bet) {
+      toast('🪙 Не хватает монет для ставки');
+      return;
+    }
+
+    state.rpgDiff = diff;
+    state.rpg = {
+      diff: diff,
+      enemyName: e.name,
+      enemyEmoji: e.emoji,
+      enemyHp: e.hp,
+      enemyMaxHp: e.hp,
+      enemyAtk: e.atk,
+      enemyDef: e.def,
+      playerHp: 100 + state.upgrades.hull * 20,
+      playerMaxHp: 100 + state.upgrades.hull * 20,
+      energy: 100,
+      maxEnergy: 100,
+      turn: 1,
+      bet: bet,
+      logs: []
+    };
+    if (bet > 0) {
+      state.coins -= bet;
+      rpgLog('🎲 Ставка: ' + bet + ' 🪙', 'info');
+    }
+    rpgLog('⚔️ Бой начался: ' + e.name + '!', 'info');
+    haptic('medium');
+    saveState(); render();
+  }
+
+  function rpgLog(text, type) {
+    if (!state.rpg) return;
+    state.rpg.logs.unshift({ text: text, type: type || 'info' });
+    if (state.rpg.logs.length > 20) state.rpg.logs.length = 20;
+  }
+
+  function rpgPlayerDamage() {
+    const w = state.upgrades.weapon;
+    const base = 12 + w * 3 + Math.floor(Math.random() * 6);
+    const crit = Math.random() < 0.12 + w * 0.015;
+    const dmg = crit ? Math.round(base * 2) : base;
+    return { dmg: dmg, crit: crit };
+  }
+
+  function rpgEnemyDamage() {
+    if (!state.rpg) return 0;
+    const base = state.rpg.enemyAtk + randomInt(-2, 4);
+    const reduce = state.upgrades.hull * 0.06;
+    return Math.max(1, Math.round(base * (1 - reduce)));
+  }
+
+  function rpgAttack() {
+    if (!state.rpg) return;
+    const r = state.rpg;
+    if (r.playerHp <= 0 || r.enemyHp <= 0) return;
+
+    const hit = rpgPlayerDamage();
+    const finalDmg = Math.max(1, hit.dmg - r.enemyDef);
+    r.enemyHp = Math.max(0, r.enemyHp - finalDmg);
+    rpgLog((hit.crit ? '💥 КРИТ! ' : '🗡 Ты наносишь ') + finalDmg + ' урона', hit.crit ? 'crit' : 'me');
+    haptic(hit.crit ? 'heavy' : 'light');
+
+    if (r.enemyHp <= 0) { rpgWin(); return; }
+    rpgEnemyTurn();
+  }
+
+  function rpgDefend() {
+    if (!state.rpg) return;
+    const r = state.rpg;
+    if (r.playerHp <= 0 || r.enemyHp <= 0) return;
+
+    const rec = Math.min(r.maxEnergy, r.energy + 25);
+    r.energy = rec;
+    rpgLog('🛡 Ты в защите. Энергия: ' + Math.round(rec), 'info');
+
+    const dmg = Math.max(1, Math.round(rpgEnemyDamage() * 0.35));
+    r.playerHp = Math.max(0, r.playerHp - dmg);
+    rpgLog('🛡 Враг бьёт, но защита поглотила: −' + dmg + ' HP', 'en');
+
+    if (r.playerHp <= 0) { rpgLose(); return; }
+    r.turn++;
+    saveState(); render();
+  }
+
+  function rpgSpecial() {
+    if (!state.rpg) return;
+    const r = state.rpg;
+    if (r.playerHp <= 0 || r.enemyHp <= 0) return;
+    if (r.energy < 40) { toast('⚡ Не хватает энергии'); return; }
+
+    r.energy -= 40;
+    const dmg = 28 + state.upgrades.weapon * 6 + randomInt(0, 12);
+    r.enemyHp = Math.max(0, r.enemyHp - dmg);
+    rpgLog('⚡ Спецприём! ' + dmg + ' урона', 'crit');
+    haptic('heavy');
+
+    if (r.enemyHp <= 0) { rpgWin(); return; }
+    rpgEnemyTurn();
+  }
+
+  function rpgHeal() {
+    if (!state.rpg) return;
+    const r = state.rpg;
+    if (r.playerHp <= 0 || r.enemyHp <= 0) return;
+
+    const cost = 80;
+    if (state.credits < cost) { toast('💳 Ремонт стоит ' + cost + ' кредитов'); return; }
+
+    state.credits -= cost;
+    const heal = Math.round(r.playerMaxHp * 0.25);
+    r.playerHp = Math.min(r.playerMaxHp, r.playerHp + heal);
+    rpgLog('🔧 Ремонт: +' + heal + ' HP', 'me');
+    haptic('success');
+
+    rpgEnemyTurn();
+  }
+
+  function rpgEnemyTurn() {
+    if (!state.rpg) return;
+    const r = state.rpg;
+    if (r.enemyHp <= 0) { rpgWin(); return; }
+
+    const dmg = rpgEnemyDamage();
+    r.playerHp = Math.max(0, r.playerHp - dmg);
+    rpgLog('👹 Враг атакует: −' + dmg + ' HP', 'en');
+    haptic('error');
+
+    if (r.playerHp <= 0) { rpgLose(); return; }
+    r.turn++;
+    saveState(); render();
+  }
+
+  function rpgWin() {
+    const r = state.rpg;
+    const e = RPG_ENEMIES[r.diff] || RPG_ENEMIES.normal;
+    const reward = Math.round(e.reward * galaxyMultiplier() * boostMultiplier());
+    state.credits += reward;
+    state.rpgWins = (state.rpgWins || 0) + 1;
+    if (e.fuel > 0) addFuel(e.fuel);
+    questProgress('rpg1', 1);
+
+    // Выплата по ставке: x3 при победе
+    let betWin = 0;
+    if (r.bet > 0) {
+      betWin = r.bet * 3;
+      state.coins += betWin;
+      state.stats.betWins = (state.stats.betWins || 0) + 1;
+      rpgLog('🎲 Ставка сыграла! +' + betWin + ' 🪙', 'crit');
+    }
+
+    rpgLog('🏆 Победа! +' + reward + ' 💳' + (e.fuel ? ' и +' + e.fuel + ' ⛽' : ''), 'crit');
+    haptic('success');
+    addLog('🗡 RPG-победа над ' + e.name + ': +' + reward + ' 💳' + (betWin ? ' и +' + betWin + ' 🪙' : ''), 'win');
+
+    checkAchievements();
+    saveState(); render();
+  }
+
+  function rpgLose() {
+    const r = state.rpg;
+    const loss = Math.min(state.credits, Math.round(30 * state.galaxy));
+    state.credits -= loss;
+    rpgLog('💀 Поражение... потеряно ' + loss + ' 💳' + (r.bet ? ' и ставка ' + r.bet + ' 🪙' : ''), 'en');
+    haptic('error');
+    addLog('💀 RPG-поражение: −' + loss + ' 💳', 'lose');
+    saveState(); render();
+  }
+
+  function rpgReset() {
+    state.rpg = null;
+    saveState(); render();
+  }
+
+  /* =====================================================================
+     19. МОДАЛКИ / ТОСТЫ
+     ===================================================================== */
+  function showModal(opts) {
+    const root = document.getElementById('modal-root');
+    root.innerHTML = '';
+
+    const box = document.createElement('div');
+    box.className = 'modal';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'modal-title';
+    titleEl.textContent = opts.title || '';
+    box.appendChild(titleEl);
+
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'modal-body';
+    bodyEl.innerHTML = opts.bodyHTML || '';
+    box.appendChild(bodyEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'modal-actions';
+
+    const buttons = opts.buttons && opts.buttons.length ? opts.buttons : [{ label: 'Ок', cls: '' }];
+    buttons.forEach(function (b) {
+      const btn = document.createElement('button');
+      btn.className = 'btn ' + (b.cls || '');
+      btn.type = 'button';
+      btn.textContent = b.label;
+      btn.addEventListener('click', function () {
+        closeModal();
+        if (typeof b.onClick === 'function') b.onClick();
+      });
+      actions.appendChild(btn);
+    });
+
+    box.appendChild(actions);
+    root.appendChild(box);
+    root.classList.add('open');
+  }
+
+  function closeModal() {
+    const root = document.getElementById('modal-root');
+    root.classList.remove('open');
+    root.innerHTML = '';
+  }
+
+  function toast(msg, cls) {
+    const root = document.getElementById('toast-root');
+    const el = document.createElement('div');
+    el.className = 'toast' + (cls ? ' ' + cls : '');
+    el.textContent = msg;
+    root.appendChild(el);
+
+    setTimeout(function () {
+      el.classList.add('out');
+      setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 260);
+    }, 1900);
+  }
+
+  function showDroneModal() {
+    const pend = Math.floor(state.dronePending || 0);
+    showModal({
+      title: '🤖 Дроны поработали',
+      bodyHTML: '<p>Пока тебя не было, дроны натаскали <b>' + formatNumber(pend) + '</b> 💳.</p>' +
+                '<p class="hint">Они копят максимум ' + DRONE_MAX_HOURS + ' часов.</p>',
+      buttons: [{ label: 'Забрать', cls: '', onClick: claimDroneIncome }]
+    });
+  }
+
+  /* =====================================================================
+     20. ОБУЧЕНИЕ
+     ===================================================================== */
+  const TUTORIAL_STEPS = [
+    {
+      title: 'Добро пожаловать, капитан! 🚀',
+      text: 'Это «Star Heist» — космическая афера. Крути барабан, грабь капитанов, прокачивай корабль, участвуй в RPG-боях со ставками и прыгай по галактикам.',
+      target: null
+    },
+    {
+      title: 'Твои ресурсы 📊',
+      text: 'Сверху: 🌌 галактика, 💳 кредиты, 🪙 монеты, ⛽ топливо, 🛡️ щиты. Монеты — внутренняя валюта для магазина и ставок.',
+      target: '#topbar'
+    },
+    {
+      title: 'Где взять топливо ⛽',
+      text: 'Нажми «+»: забрать топливо от друзей, расширить бак за кредиты, пригласить друга или купить за звёзды Telegram.',
+      target: '#btn-friends'
+    },
+    {
+      title: 'Галактический барабан 🎰',
+      text: 'Крути за 1 ⛽. Выпадают кредиты, щиты, топливо, монеты, рейды и редкие связки. Особенно редок ДЖЕКПОТ 💎!',
+      target: '[data-act="spin"]'
+    },
+    {
+      title: 'RPG-бой со ставками 🗡️',
+      text: 'Сразись с врагом пошагово. Можно поставить монеты 🪙 — при победе выплата ×3!',
+      target: '[data-tab="rpg"]'
+    },
+    {
+      title: 'Ежедневные награды 📅',
+      text: 'Заходи каждый день — растёт стрик, а с ним и награды. Выполняй ежедневные квесты за монеты.',
+      target: '[data-tab="upgrades"]'
+    },
+    {
+      title: 'Галактика 🌌',
+      text: 'Здесь кооп-босс дня, лидерборд, достижения и магазин монет.',
+      target: '[data-tab="galaxy"]'
+    }
+  ];
+
+  let tutIndex = 0;
+
+  function startTutorial() {
+    if (tutActive) return;
+    tutActive = true;
+    tutIndex = 0;
+    const root = document.getElementById('tut-root');
+    root.classList.add('open');
+    root.setAttribute('aria-hidden', 'false');
+    renderTutorialStep();
+    window.addEventListener('resize', renderTutorialStep);
+  }
+
+  function endTutorial() {
+    tutActive = false;
+    const root = document.getElementById('tut-root');
+    root.classList.remove('open');
+    root.setAttribute('aria-hidden', 'true');
+    window.removeEventListener('resize', renderTutorialStep);
+    state.tutorialDone = true;
+    saveState();
+    if (Math.floor(state.dronePending || 0) >= 1) {
+      setTimeout(showDroneModal, 250);
+    }
+  }
+
+  function renderTutorialStep() {
+    if (!tutActive) return;
+    const step = TUTORIAL_STEPS[tutIndex];
+    const spot = document.getElementById('tut-spot');
+    const bubble = document.getElementById('tut-bubble');
+
+    document.getElementById('tut-title').textContent = step.title;
+    document.getElementById('tut-text').textContent = step.text;
+
+    const dots = document.getElementById('tut-dots');
+    dots.innerHTML = TUTORIAL_STEPS.map(function (_, i) {
+      return '<i class="' + (i === tutIndex ? 'on' : '') + '"></i>';
+    }).join('');
+
+    document.getElementById('tut-next').textContent =
+      (tutIndex === TUTORIAL_STEPS.length - 1) ? 'Понятно! 🚀' : 'Далее';
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const margin = 12;
+
+    let el = null;
+    try { el = step.target ? document.querySelector(step.target) : null; } catch (e) { el = null; }
+
+    let targetRect = null;
+
+    if (el) {
+      const r = el.getBoundingClientRect();
+      targetRect = r;
+      const pad = 8;
+      spot.style.top = Math.max(0, r.top - pad) + 'px';
+      spot.style.left = Math.max(0, r.left - pad) + 'px';
+      spot.style.width = Math.min(vw, r.width + pad * 2) + 'px';
+      spot.style.height = Math.min(vh, r.height + pad * 2) + 'px';
+      spot.style.borderRadius = '14px';
+      spot.style.background = 'transparent';
+      spot.style.boxShadow =
+        '0 0 0 9999px rgba(2,4,12,.8), 0 0 0 2px rgba(35,240,255,.75), 0 0 26px rgba(35,240,255,.5)';
+    } else {
+      spot.style.top = '0';
+      spot.style.left = '0';
+      spot.style.width = '100%';
+      spot.style.height = '100%';
+      spot.style.borderRadius = '0';
+      spot.style.boxShadow = 'none';
+      spot.style.background = 'rgba(2,4,12,.8)';
+    }
+
+    bubble.style.visibility = 'hidden';
+    const bw = bubble.offsetWidth;
+    const bh = bubble.offsetHeight;
+
+    let left, top;
+    if (targetRect) {
+      left = targetRect.left + targetRect.width / 2 - bw / 2;
+      left = Math.max(margin, Math.min(vw - bw - margin, left));
+      const spaceBelow = vh - targetRect.bottom;
+      if (spaceBelow > bh + margin + 10) top = targetRect.bottom + margin;
+      else top = targetRect.top - bh - margin;
+      top = Math.max(margin, Math.min(vh - bh - margin, top));
+    } else {
+      left = (vw - bw) / 2;
+      top = (vh - bh) / 2;
+    }
+
+    bubble.style.left = left + 'px';
+    bubble.style.top = top + 'px';
+    bubble.style.visibility = 'visible';
+  }
+
+  /* =====================================================================
+     21. RENDER
+     ===================================================================== */
+  function updateBadges() {
+    const raidsBadge = document.getElementById('badge-raids');
+    const galaxyBadge = document.getElementById('badge-galaxy');
+
+    if (raidsBadge) {
+      const rev = !!state.revengeTargetId;
+      raidsBadge.style.display = rev ? 'flex' : 'none';
+    }
+
+    if (galaxyBadge) {
+      ensureDaily();
+      const hasClaimable = state.daily.quests.some(function (q) {
+        const def = questDef(q.id);
+        return !q.claimed && def && q.progress >= def.target;
+      });
+      const bossReady = state.boss && !state.boss.defeated && state.fuel >= 1;
+      galaxyBadge.style.display = (hasClaimable || bossReady) ? 'flex' : 'none';
+    }
+  }
+
+  function renderTopBar() {
+    const gEl = document.getElementById('v-galaxy');
+    const cEl = document.getElementById('v-credits');
+    const coEl = document.getElementById('v-coins');
+    const fEl = document.getElementById('v-fuel');
+    const sEl = document.getElementById('v-shields');
+
+    if (gEl) gEl.textContent = String(state.galaxy);
+    if (cEl) cEl.textContent = formatNumber(state.credits);
+    if (coEl) coEl.textContent = formatNumber(state.coins);
+    if (fEl) fEl.textContent = state.fuel + '/' + maxFuel();
+    if (sEl) sEl.textContent = state.shields + '/' + maxShields();
+
+    const fb = document.getElementById('btn-friends');
+    if (fb) fb.classList.toggle('ready', canClaimFriendFuel());
+    updateBadges();
+  }
+
+  function renderHangar() {
+    const el = document.getElementById('screen-hangar');
+    const perHour = droneIncomePerHour();
+    const pend = Math.floor(state.dronePending || 0);
+    const dCost = droneUpgradeCost();
+    const canSpin = state.fuel >= SPIN_COST;
+    const activeBoost = state.booster && state.booster.until > Date.now();
+
+    // логин-стрик: 7 дней
+    const today = todayKey();
+    let streakHtml = '';
+    for (let i = 0; i < 7; i++) {
+      const dayNum = i + 1;
+      const claimed = state.loginStreak > i;
+      const isToday = state.loginStreak === dayNum && state.lastLoginDate === today;
+      streakHtml += '<div class="streak-day ' + (claimed ? 'claimed' : '') + ' ' + (isToday ? 'today' : '') + '">' +
+        '<span class="sd-ico">' + (claimed ? '✅' : '🪙') + '</span>' +
+        '<span>' + dayNum + '</span></div>';
+    }
+
+    el.innerHTML =
+      '<div class="card ship-card">' +
+        '<div class="ship">🚀</div>' +
+        '<div class="ship-name">«' + esc(SHIP_NAME) + '»</div>' +
+        '<div class="ship-sub">Галактика ' + state.galaxy + ' · множитель ×' + galaxyMultiplier().toFixed(2) + '</div>' +
+      '</div>' +
+
+      (activeBoost
+        ? '<div class="active-boost">⚡ Бустер ×' + state.booster.mult +
+          '<span class="ab-time">' + fmtTime(state.booster.until - Date.now()) + '</span></div>'
+        : '') +
+
+      '<div class="card">' +
+        '<div class="card-title">📅 Ежедневный вход' +
+          (state.loginStreak > 0 ? ' <span class="tag gold">стрик ' + state.loginStreak + '</span>' : '') +
+        '</div>' +
+        '<div class="streak">' + streakHtml + '</div>' +
+        '<div class="hint">Заходи каждый день — получай монеты и топливо. 7 дней подряд = большая награда!</div>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-title">🎰 Галактический барабан</div>' +
+        '<div class="reels">' +
+          '<div class="reel">' + reelDisplay[0] + '</div>' +
+          '<div class="reel">' + reelDisplay[1] + '</div>' +
+          '<div class="reel">' + reelDisplay[2] + '</div>' +
+        '</div>' +
+        '<button class="btn" data-act="spin" ' + (canSpin ? '' : 'disabled') + '>' +
+          (canSpin ? 'Крутить · 1 ⛽' : 'Нет топлива ⛽') +
+        '</button>' +
+        '<div class="hint" style="margin-top:8px; text-align:center">💎 Возможен джекпот! 💎</div>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-title">🪙 Магазин монет</div>' +
+        '<div class="kv"><span>У тебя монет</span><b style="color:var(--gold)">🪙 ' + state.coins + '</b></div>' +
+        '<button class="btn yellow" data-act="coin-shop">🪙 Открыть магазин</button>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-title">⚡ Усилители добычи' +
+          (activeBoost ? ' <span class="tag gold">×' + state.booster.mult + '</span>' : '') +
+        '</div>' +
+        '<div class="hint">' +
+          (activeBoost
+            ? 'Активен ×' + state.booster.mult + ' ещё ' + fmtTime(state.booster.until - Date.now())
+            : 'Увеличь доход дронов и награды за действия.') +
+        '</div>' +
+        '<div class="boost-row">' +
+          BOOSTERS.map(function (b) {
+            const dis = state.credits < b.cost;
+            return '<button class="boost-btn" data-act="buy-booster" data-id="' + b.id + '" ' +
+              (dis ? 'disabled' : '') + '>' +
+              '<span class="b-ico">⚡</span>' +
+              '<span>×' + b.mult + '</span>' +
+              '<span>' + b.label + '</span>' +
+              '<span class="b-cost">' + formatNumber(b.cost) + ' 💳</span>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-title">🤖 Дроны <span class="tag">ур. ' + state.droneLevel + '/' + DRONE_MAX_LVL + '</span></div>' +
+        '<div class="kv"><span>Доход</span><b>' + formatNumber(perHour) + ' 💳/час</b></div>' +
+        '<div class="kv"><span>Накоплено</span><b>' + formatNumber(pend) + ' 💳</b></div>' +
+        '<div class="hint">Копят до ' + DRONE_MAX_HOURS + ' часов офлайн.</div>' +
+        '<div class="btn-row">' +
+          '<button class="btn ghost" data-act="claim-drone" ' + (pend >= 1 ? '' : 'disabled') + '>Забрать</button>' +
+          '<button class="btn yellow" data-act="upgrade-drone" ' +
+            (dCost !== null && state.credits >= dCost ? '' : 'disabled') + '>' +
+            (dCost === null ? 'МАКС' : 'Улучшить · ' + formatNumber(dCost) + ' 💳') +
+          '</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function renderRaids() {
+    const el = document.getElementById('screen-raids');
+    const rev = state.opponents.find(function (o) { return o.id === state.revengeTargetId; });
+    let html = '';
+
+    if (rev) {
+      html +=
+        '<div class="card revenge-card">' +
+          '<div class="card-title">🔥 Месть доступна</div>' +
+          '<div class="opp-row">' +
+            '<div class="opp-ava">' + rev.emoji + '</div>' +
+            '<div class="opp-info">' +
+              '<div class="opp-name">' + esc(rev.name) + '</div>' +
+              '<div class="opp-sub">' + formatNumber(rev.credits) + ' 💳 · защита ' + rev.defense + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<button class="btn magenta" data-act="revenge" data-id="' + rev.id + '">Отомстить (+25% добычи)</button>' +
+        '</div>';
+    }
+
+    html += '<div class="section-title">🎯 Цели для рейда</div>';
+
+    state.opponents.forEach(function (o) {
+      html +=
+        '<div class="card opp-card">' +
+          '<div class="opp-row">' +
+            '<div class="opp-ava">' + o.emoji + '</div>' +
+            '<div class="opp-info">' +
+              '<div class="opp-name">' + esc(o.name) + '</div>' +
+              '<div class="opp-sub">' + formatNumber(o.credits) + ' 💳 · защита ' + o.defense +
+                ' · ' + (o.shields > 0 ? '🛡️ ' + o.shields : 'без щита') + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<button class="btn" data-act="raid" data-id="' + o.id + '">Атаковать</button>' +
+        '</div>';
+    });
+
+    html += '<div class="card"><div class="card-title">📜 История рейдов</div>' + renderLog() + '</div>';
+    el.innerHTML = html;
+  }
+
+  function renderUpgrades() {
+    const el = document.getElementById('screen-upgrades');
+    let html = '<div class="section-title">🛠 Прокачка корабля</div>';
+
+    UPGRADE_KEYS.forEach(function (key) {
+      const def = UPGRADE_DEFS[key];
+      const lvl = state.upgrades[key];
+      const cost = upgradeCost(key);
+      const maxed = lvl >= MAX_LVL;
+      const canBuy = !maxed && state.credits >= cost;
+
+      let pips = '';
+      for (let i = 0; i < MAX_LVL; i++) {
+        pips += '<i class="' + (i < lvl ? 'on' : '') + '"></i>';
+      }
+
+      html +=
+        '<div class="card">' +
+          '<div class="up-head">' +
+            '<div class="up-ico">' + def.icon + '</div>' +
+            '<div class="up-body">' +
+              '<div class="up-name">' + def.name + ' <span class="tag">' + lvl + '/' + MAX_LVL + '</span></div>' +
+              '<div class="up-desc">' + def.desc(lvl) + '</div>' +
+              '<div class="pips">' + pips + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<button class="btn ' + (maxed ? 'ghost' : '') + '" data-act="upgrade" data-key="' + key + '" ' +
+            (canBuy ? '' : 'disabled') + '>' +
+            (maxed ? 'МАКСИМУМ' : 'Улучшить · ' + formatNumber(cost) + ' 💳') +
+          '</button>' +
+        '</div>';
+    });
+
+    const ready = canJump();
+    const prog = UPGRADE_KEYS.map(function (k) {
+      return '<span>' + UPGRADE_DEFS[k].icon + ' ' + state.upgrades[k] + '/' + MAX_LVL + '</span>';
+    }).join('');
+
+    html +=
+      '<div class="card jump-card">' +
+        '<div class="card-title">🌀 Прыжок в новую галактику</div>' +
+        '<div class="hint">Нужны все 4 ветки на максимуме. После прыжка кредиты и улучшения сбросятся, но монеты 🪙 сохранятся.</div>' +
+        '<div class="jump-progress">' + prog + '</div>' +
+        '<button class="btn magenta" data-act="jump" ' + (ready ? '' : 'disabled') + '>' +
+          (ready ? 'Совершить прыжок 🚀' : 'Прыжок недоступен') +
+        '</button>' +
+      '</div>';
+
+    // Ежедневные квесты
+    ensureDaily();
+    let questsHtml = '';
+    state.daily.quests.forEach(function (q, idx) {
+      const def = questDef(q.id);
+      if (!def) return;
+      const done = q.progress >= def.target;
+      const claimed = q.claimed;
+      questsHtml +=
+        '<div class="quest-item">' +
+          '<div class="quest-check ' + (claimed ? 'done' : '') + '">' + (claimed ? '✓' : (done ? '!' : '')) + '</div>' +
+          '<div class="quest-text">' + def.ico + ' ' + esc(def.text) +
+            '<small>' + Math.min(q.progress, def.target) + ' / ' + def.target + '</small>' +
+          '</div>' +
+          (claimed
+            ? '<span class="quest-reward" style="color:var(--green)">✓</span>'
+            : '<button class="btn ' + (done ? 'yellow' : 'ghost') + '" style="width:auto;padding:6px 10px;margin:0;font-size:11px" ' +
+              'data-act="claim-quest" data-idx="' + idx + '" ' + (done ? '' : 'disabled') + '>' +
+              '+' + def.coins + ' 🪙</button>') +
+        '</div>';
+    });
+
+    html +=
+      '<div class="card">' +
+        '<div class="card-title">📋 Ежедневные квесты</div>' +
+        questsHtml +
+      '</div>';
+
+    el.innerHTML = html;
+  }
+
+  function renderRPG() {
+    const el = document.getElementById('screen-rpg');
+    if (!el) return;
+
+    const r = state.rpg;
+
+    if (!r || (r.playerHp <= 0 || r.enemyHp <= 0)) {
+      const wins = state.rpgWins || 0;
+
+      let resultHtml = '';
+      if (r && r.enemyHp <= 0) {
+        resultHtml = '<div class="rpg-result win">🏆 Победа! Враг повержен.';
+        const e = RPG_ENEMIES[r.diff] || RPG_ENEMIES.normal;
+        resultHtml += '<br>Награда: +' + formatNumber(Math.round(e.reward * galaxyMultiplier() * boostMultiplier())) +
+          ' 💳' + (e.fuel ? ' и +' + e.fuel + ' ⛽' : '');
+        if (r.bet > 0) resultHtml += '<br>🎲 Ставка: +' + (r.bet * 3) + ' 🪙';
+        resultHtml += '</div>';
+      } else if (r && r.playerHp <= 0) {
+        resultHtml = '<div class="rpg-result lose">💀 Ты проиграл. Кредиты и ставка потеряны.</div>';
+      }
+
+      const logHtml = r && r.logs && r.logs.length
+        ? r.logs.map(function (l) {
+            return '<div class="l-' + l.type + '">' + esc(l.text) + '</div>';
+          }).join('')
+        : '<div>Выбери сложность и ставку, затем начни бой.</div>';
+
+      el.innerHTML =
+        '<div class="section-title">🗡 RPG-бой</div>' +
+        '<div class="card">' +
+          '<div class="card-title">Выбери противника</div>' +
+          '<div class="rpg-diff">' +
+            ['easy', 'normal', 'hard'].map(function (d) {
+              const e = RPG_ENEMIES[d];
+              return '<button data-act="rpg-diff" data-diff="' + d + '" class="' + (state.rpgDiff === d ? 'on' : '') + '">' +
+                e.emoji + ' ' + (d === 'easy' ? 'Легко' : d === 'normal' ? 'Средне' : 'Сложно') + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="hint" style="margin-top:4px">' +
+            (function () {
+              const e = RPG_ENEMIES[state.rpgDiff] || RPG_ENEMIES.normal;
+              return e.emoji + ' ' + e.name + ' · HP ' + e.hp + ' · атака ' + e.atk + ' · защита ' + e.def +
+                ' · награда ' + formatNumber(Math.round(e.reward * galaxyMultiplier())) + ' 💳' +
+                (e.fuel ? ' и ' + e.fuel + ' ⛽' : '');
+            })() +
+          '</div>' +
+          '<div class="section-title" style="margin-top:10px">🎲 Ставка монетами</div>' +
+          '<div class="bet-panel">' +
+            RPG_BETS.map(function (b) {
+              const dis = b > 0 && state.coins < b;
+              return '<button class="bet-chip ' + (state.rpgBet === b ? 'on' : '') + '" ' +
+                'data-act="rpg-bet" data-bet="' + b + '" ' + (dis ? 'disabled' : '') + '>' +
+                (b === 0 ? 'Без ставки' : b + ' 🪙') + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="hint">' +
+            (state.rpgBet > 0
+              ? 'Ставка ' + state.rpgBet + ' 🪙 → при победе выплата ×3 = ' + (state.rpgBet * 3) + ' 🪙'
+              : 'Без ставки. Победа даст обычную награду.') +
+          '</div>' +
+          '<div class="kv" style="margin-top:8px"><span>У тебя монет</span><b style="color:var(--gold)">🪙 ' + state.coins + '</b></div>' +
+          '<button class="btn red" data-act="rpg-start" style="margin-top:10px">Начать бой</button>' +
+        '</div>' +
+        resultHtml +
+        '<div class="card">' +
+          '<div class="card-title">📜 Журнал боя</div>' +
+          '<div class="rpg-log">' + logHtml + '</div>' +
+          '<div class="kv"><span>Побед в RPG</span><b>' + wins + '</b></div>' +
+          '<div class="kv"><span>Побед со ставкой</span><b>' + (state.stats.betWins || 0) + '</b></div>' +
+        '</div>';
+
+      return;
+    }
+
+    // Активный бой
+    const hpPct = Math.max(0, Math.min(100, (r.playerHp / r.playerMaxHp) * 100));
+    const enPct = Math.max(0, Math.min(100, (r.enemyHp / r.enemyMaxHp) * 100));
+    const enPctEnergy = Math.max(0, Math.min(100, (r.energy / r.maxEnergy) * 100));
+
+    const logsHtml = r.logs.map(function (l) {
+      return '<div class="l-' + l.type + '">' + esc(l.text) + '</div>';
+    }).join('');
+
+    el.innerHTML =
+      '<div class="section-title">🗡 RPG-бой · ход ' + r.turn +
+        (r.bet > 0 ? ' · ставка ' + r.bet + ' 🪙' : '') + '</div>' +
+      '<div class="card">' +
+        '<div class="rpg-arena">' +
+          '<div class="rpg-side">' +
+            '<div class="rpg-ava">🚀</div>' +
+            '<div class="rpg-name">Ты</div>' +
+            '<div class="rpg-bar hp"><i style="width:' + hpPct + '%"></i></div>' +
+            '<div class="rpg-num">' + Math.ceil(r.playerHp) + ' / ' + r.playerMaxHp + ' HP</div>' +
+            '<div class="rpg-bar energy" style="margin-top:5px"><i style="width:' + enPctEnergy + '%"></i></div>' +
+            '<div class="rpg-num">⚡ ' + Math.round(r.energy) + ' / ' + r.maxEnergy + '</div>' +
+          '</div>' +
+          '<div class="rpg-side enemy">' +
+            '<div class="rpg-ava">' + r.enemyEmoji + '</div>' +
+            '<div class="rpg-name">' + esc(r.enemyName) + '</div>' +
+            '<div class="rpg-bar enemy-hp"><i style="width:' + enPct + '%"></i></div>' +
+            '<div class="rpg-num">' + Math.ceil(r.enemyHp) + ' / ' + r.enemyMaxHp + ' HP</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rpg-log">' + logsHtml + '</div>' +
+        '<div class="rpg-actions">' +
+          '<button class="btn" data-act="rpg-attack">🗡 Атака</button>' +
+          '<button class="btn ghost" data-act="rpg-defend">🛡 Защита</button>' +
+          '<button class="btn yellow" data-act="rpg-special">⚡ Спецприём</button>' +
+          '<button class="btn ghost" data-act="rpg-heal">🔧 Ремонт · 80 💳</button>' +
+        '</div>' +
+        '<button class="btn ghost danger" data-act="rpg-reset" style="margin-top:8px">Покинуть бой</button>' +
+      '</div>';
+  }
+
+  function renderGalaxy() {
+    ensureBoss();
+    ensureDaily();
+    const el = document.getElementById('screen-galaxy');
+    const b = state.boss;
+    const pct = b.maxHp > 0 ? Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100)) : 0;
+    const dmg = bossDamage();
+
+    const rows = state.bots.map(function (x) {
+      return { name: x.name, galaxy: x.galaxy, credits: x.credits, me: false };
+    });
+    rows.push({ name: 'Ты', galaxy: state.galaxy, credits: state.credits, me: true });
+    rows.sort(function (a, c) {
+      if (c.galaxy !== a.galaxy) return c.galaxy - a.galaxy;
+      return c.credits - a.credits;
+    });
+
+    const lb = rows.map(function (r, i) {
+      return '<li class="lb-row ' + (r.me ? 'me' : '') + '">' +
+        '<span class="lb-pos">' + (i + 1) + '</span>' +
+        '<span class="lb-name">' + esc(r.name) + '</span>' +
+        '<span class="lb-gal">🌌 ' + r.galaxy + '</span>' +
+        '<span class="lb-cred">' + formatNumber(r.credits) + '</span>' +
+      '</li>';
+    }).join('');
+
+    // Достижения
+    const achHtml = ACHIEVEMENTS.map(function (a) {
+      const unlocked = state.achievements.indexOf(a.id) !== -1;
+      return '<div class="ach ' + (unlocked ? 'unlocked' : '') + '">' +
+        '<span>' + a.ico + '</span><small>' + esc(a.name) + '</small></div>';
+    }).join('');
+
+    el.innerHTML =
+      '<div class="section-title">👾 Кооп-босс дня</div>' +
+      '<div class="card boss-card">' +
+        '<div class="boss-head">' +
+          '<span class="boss-emoji">🐙</span>' +
+          '<div>' +
+            '<div class="boss-name">Космический Левиафан</div>' +
+            '<div class="hint">Урон за атаку: ' + dmg + ' · стоит 1 ⛽ · +30 🪙 при победе</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hpbar"><div class="hpfill" style="width:' + pct + '%"></div></div>' +
+        '<div class="hp-text">' + formatNumber(Math.max(0, b.hp)) + ' / ' + formatNumber(b.maxHp) + ' HP</div>' +
+        '<button class="btn magenta" data-act="boss" ' + ((b.defeated || state.fuel < 1) ? 'disabled' : '') + '>' +
+          (b.defeated ? 'Повержен — до завтра' : 'Атаковать · 1 ⛽') +
+        '</button>' +
+      '</div>' +
+
+      '<div class="section-title">🏆 Лидерборд</div>' +
+      '<div class="card"><ul class="lb">' + lb + '</ul></div>' +
+
+      '<div class="section-title">🎖 Достижения</div>' +
+      '<div class="card"><div class="ach-grid">' + achHtml + '</div></div>' +
+
+      '<div class="section-title">⚙️ Прочее</div>' +
+      '<div class="card">' +
+        '<div class="hint">Прогресс хранится локально в этом браузере. Реальных денег и вывода средств здесь нет.</div>' +
+        '<button class="btn ghost" data-act="tutorial" style="margin-top:10px">🎓 Пройти обучение заново</button>' +
+        '<button class="btn ghost danger" data-act="reset">Сбросить сохранение</button>' +
+      '</div>';
+  }
+
+  function render() {
+    renderTopBar();
+    if (currentTab === 'hangar') renderHangar();
+    else if (currentTab === 'raids') renderRaids();
+    else if (currentTab === 'rpg') renderRPG();
+    else if (currentTab === 'upgrades') renderUpgrades();
+    else renderGalaxy();
+  }
+
+  function setTab(tab) {
+    currentTab = tab;
+    $$('.screen').forEach(function (s) {
+      s.classList.toggle('active', s.id === 'screen-' + tab);
+    });
+    $$('.tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.tab === tab);
+    });
+    if (starfield) starfield.setTheme(tab);
+    render();
+  }
+
+  /* =====================================================================
+     22. ДЕЙСТВИЯ
+     ===================================================================== */
+  function confirmReset() {
+    showModal({
+      title: '⚠️ Сброс сохранения',
+      bodyHTML: '<p>Весь прогресс, кредиты, монеты, галактика и улучшения будут удалены.</p>' +
+                '<p class="warn">Это действие необратимо.</p>',
+      buttons: [
+        { label: 'Отмена', cls: 'ghost' },
+        { label: 'Сбросить', cls: 'magenta', onClick: function () {
+            resetState();
+            toast('🧹 Сохранение сброшено');
+          } }
+      ]
+    });
+  }
+
+  function handleAction(btn) {
+    const act = btn.dataset.act;
+    switch (act) {
+      case 'spin':              doSpin(); break;
+      case 'claim-drone':       claimDroneIncome(); break;
+      case 'upgrade-drone':     upgradeDrone(); break;
+      case 'upgrade':           buyUpgrade(btn.dataset.key); break;
+      case 'raid':              doRaid(btn.dataset.id, false); break;
+      case 'revenge':           doRaid(btn.dataset.id, true); break;
+      case 'jump':              doJump(); break;
+      case 'boss':              attackBoss(); break;
+      case 'reset':             confirmReset(); break;
+      case 'tutorial':          setTab('hangar'); setTimeout(startTutorial, 120); break;
+      case 'friends':           showFuelModal(); break;
+      case 'claim-friend-fuel': claimFriendFuel(); break;
+      case 'invite-friend':     inviteFriend(); break;
+      case 'buy-stars':         buyStarPack(btn.dataset.pack); break;
+      case 'expand-fuel':       expandFuelTank(); break;
+      case 'buy-booster':       buyBooster(btn.dataset.id); break;
+      case 'boosters':          showBoostersModal(); break;
+      case 'coin-shop':         showCoinShop(); break;
+      case 'buy-coin-item':     buyCoinItem(btn.dataset.item); break;
+      case 'claim-quest':       claimQuest(parseInt(btn.dataset.idx, 10)); break;
+      case 'rpg-diff':          state.rpgDiff = btn.dataset.diff; saveState(); render(); break;
+      case 'rpg-bet':           state.rpgBet = parseInt(btn.dataset.bet, 10) || 0; saveState(); render(); break;
+      case 'rpg-start':         rpgStart(state.rpgDiff); break;
+      case 'rpg-attack':        rpgAttack(); break;
+      case 'rpg-defend':        rpgDefend(); break;
+      case 'rpg-special':       rpgSpecial(); break;
+      case 'rpg-heal':          rpgHeal(); break;
+      case 'rpg-reset':         rpgReset(); break;
+      default: break;
+    }
+  }
+
+  function bindEvents() {
+    document.getElementById('app').addEventListener('click', function (e) {
+      const tab = e.target.closest('.tab');
+      if (tab) { setTab(tab.dataset.tab); return; }
+      const btn = e.target.closest('[data-act]');
+      if (!btn || btn.disabled) return;
+      handleAction(btn);
+    });
+
+    document.getElementById('modal-root').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-act]');
+      if (!btn || btn.disabled) return;
+      if (btn.dataset.close === '1') closeModal();
+      handleAction(btn);
+    });
+
+    document.getElementById('modal-root').addEventListener('click', function (e) {
+      if (e.target.id === 'modal-root') closeModal();
+    });
+
+    const nextBtn = document.getElementById('tut-next');
+    const skipBtn = document.getElementById('tut-skip');
+    if (nextBtn) nextBtn.addEventListener('click', function () {
+      haptic('light');
+      if (tutIndex < TUTORIAL_STEPS.length - 1) {
+        tutIndex++;
+        renderTutorialStep();
+      } else {
+        endTutorial();
+      }
+    });
+    if (skipBtn) skipBtn.addEventListener('click', function () {
+      haptic('light');
+      endTutorial();
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        accrueDrones();
+        saveState();
+      } else {
+        regenFuel();
+        updateLoginStreak();
+        if (!tutActive) render();
+      }
+    });
+
+    window.addEventListener('pagehide', saveState);
+  }
+
+  /* =====================================================================
+     23. INIT
+     ===================================================================== */
+  function init() {
+    tgInit();
+
+    const loaded = loadState();
+    state = loaded || defaultState();
+
+    ensureOpponents(false);
+    ensureBots(false);
+    ensureDaily();
+
+    regenFuel();
+    const offlineEarned = accrueDrones();
+    ensureBoss(false);
+
+    // логин-стрик и награда
+    updateLoginStreak();
+    checkAchievements();
+
+    saveState();
+    bindEvents();
+
+    starfield = initStarfield();
+    setTab('hangar');
+
+    if (!state.tutorialDone) {
+      setTimeout(startTutorial, 550);
+    } else if (offlineEarned >= 1 && Math.floor(state.dronePending) >= 1) {
+      showDroneModal();
+    }
+
+    setInterval(function () {
+      regenFuel();
+      accrueDrones();
+      regenOpponents();
+      tickBots();
+      ensureBoss(false);
+      ensureDaily();
+      checkAchievements();
+      saveState();
+      if (!spinning && !tutActive && !jumping) render();
+    }, 30000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
